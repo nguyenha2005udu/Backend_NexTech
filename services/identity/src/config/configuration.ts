@@ -1,6 +1,7 @@
 // Cấu hình identity-service (NT.IDENTITY API_Spec §4). Lấy từ be/src/config/configuration.ts,
 // bỏ `synchronize` (luôn chạy migration — coding-convention §5), bỏ phần của service khác.
 // Mới: `cookieSecure` (COOKIE_SECURE), `mail.requireTLS` (MAIL_REQUIRE_TLS).
+// T1.7: `mail.provider` (MAIL_PROVIDER smtp | brevo), `mail.from`, `mail.brevo` (NT.IDENTITY Component_Class_Design §2.1).
 
 const REQUIRED = [
   'DB_HOST',
@@ -30,15 +31,23 @@ export interface IdentityConfig {
     password: string | undefined;
     tls: boolean;
   };
-  mail: {
-    host: string | undefined;
-    port: number;
-    user: string | undefined;
-    pass: string | undefined;
-    requireTLS: boolean;
-  };
+  mail: MailConfig;
   google: { clientId?: string; clientSecret?: string; callbackUrl?: string };
   facebook: { appId?: string; appSecret?: string; callbackUrl?: string };
+}
+
+export type MailProvider = 'smtp' | 'brevo';
+
+export interface MailConfig {
+  provider: MailProvider;
+  host: string | undefined;
+  port: number;
+  user: string | undefined;
+  pass: string | undefined;
+  requireTLS: boolean;
+  /** Người gửi khi provider = brevo (sender đã xác minh trên Brevo). SMTP vẫn gửi từ `user` như be/ */
+  from: string | undefined;
+  brevo: { apiKey: string | undefined; baseUrl: string };
 }
 
 export interface DatabaseConfig {
@@ -75,6 +84,30 @@ export function databaseConfig(
   };
 }
 
+export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig {
+  const provider = env.MAIL_PROVIDER || 'smtp';
+  if (provider !== 'smtp' && provider !== 'brevo') {
+    throw new Error(`MAIL_PROVIDER không hợp lệ: ${provider} (smtp | brevo)`);
+  }
+  // Brevo không có giá trị dev dùng được: thiếu thì dừng khởi động thay vì 503 lúc gửi
+  if (provider === 'brevo')
+    assertRequiredEnv(env, ['BREVO_API_KEY', 'MAIL_FROM']);
+  return {
+    provider,
+    host: env.MAIL_HOST,
+    port: Number(env.MAIL_PORT ?? 587),
+    user: env.MAIL_USER,
+    pass: env.MAIL_PASS,
+    // be/src/config/mail.ts để cứng requireTLS: true; Mailpit không có TLS
+    requireTLS: env.MAIL_REQUIRE_TLS ? env.MAIL_REQUIRE_TLS === 'true' : true,
+    from: env.MAIL_FROM,
+    brevo: {
+      apiKey: env.BREVO_API_KEY,
+      baseUrl: env.BREVO_API_URL || 'https://api.brevo.com',
+    },
+  };
+}
+
 export default (): IdentityConfig => {
   assertRequiredEnv();
   const env = process.env;
@@ -98,14 +131,7 @@ export default (): IdentityConfig => {
       password: env.REDIS_PASSWORD,
       tls: env.REDIS_TLS === 'true',
     },
-    mail: {
-      host: env.MAIL_HOST,
-      port: Number(env.MAIL_PORT ?? 587),
-      user: env.MAIL_USER,
-      pass: env.MAIL_PASS,
-      // be/src/config/mail.ts để cứng requireTLS: true; Mailpit không có TLS
-      requireTLS: env.MAIL_REQUIRE_TLS ? env.MAIL_REQUIRE_TLS === 'true' : true,
-    },
+    mail: mailConfig(env),
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,

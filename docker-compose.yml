@@ -228,6 +228,11 @@ services:
       MAIL_USER: ${MAIL_USER:-no-reply@nextech.local}
       MAIL_PASS: ${MAIL_PASS:-dev}
       MAIL_REQUIRE_TLS: ${MAIL_REQUIRE_TLS:-false}
+      # T1.7: brevo gửi qua HTTP API (Render chặn SMTP), cần BREVO_API_KEY, MAIL_FROM trong .env
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+      MAIL_FROM: ${MAIL_FROM:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_API_URL: ${BREVO_API_URL:-https://api.brevo.com}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-dev}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-dev}
       GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-http://localhost:8080/api/auth/google/callback}
@@ -333,6 +338,11 @@ services:
       MAIL_USER: ${MAIL_USER:-no-reply@nextech.local}
       MAIL_PASS: ${MAIL_PASS:-dev}
       MAIL_REQUIRE_TLS: ${MAIL_REQUIRE_TLS:-false}
+      # T1.7: brevo gửi qua HTTP API (Render chặn SMTP), cần BREVO_API_KEY, MAIL_FROM trong .env
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+      MAIL_FROM: ${MAIL_FROM:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_API_URL: ${BREVO_API_URL:-https://api.brevo.com}
       # Thử lại, DLQ (NT.MESSAGING API_Spec §6)
       CONSUMER_MAX_ATTEMPTS: ${CONSUMER_MAX_ATTEMPTS:-3}
       CONSUMER_PREFETCH: ${CONSUMER_PREFETCH:-10}
