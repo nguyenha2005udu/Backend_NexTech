@@ -81,6 +81,18 @@ export class AuthService {
     await this.redis.del(`${otpKey}:attempts`);
   }
 
+  // B30 (NT.IDENTITY Component_Class_Design §2.2, sửa so với be/): gửi mail lỗi thì gỡ khoá chờ và bỏ OTP chưa
+  // tới tay ai, để người dùng gửi lại được ngay thay vì bị 429 suốt 60 giây. Lỗi 503 của MailService đi ra nguyên.
+  private async sendOtpMail(otpKey: string, email: string, otp: string) {
+    try {
+      await this.mail.sendOtp(email, otp);
+    } catch (err) {
+      await this.redis.del(`${otpKey}:cooldown`);
+      await this.redis.del(otpKey);
+      throw err;
+    }
+  }
+
   private otpInvalid(message = 'OTP không đúng hoặc đã hết hạn') {
     return new BusinessException(
       HttpStatus.BAD_REQUEST,
@@ -165,7 +177,7 @@ export class AuthService {
     await this.assertCanSendOtp(this.otpKey(dto.email));
     const otp = this.generateOtp();
     await this.saveOtp(this.otpKey(dto.email), otp);
-    await this.mail.sendOtp(dto.email, otp);
+    await this.sendOtpMail(this.otpKey(dto.email), dto.email, otp);
     return { message: 'Đã gửi OTP, vui lòng kiểm tra email' };
   }
 
@@ -256,7 +268,7 @@ export class AuthService {
     await this.assertCanSendOtp(this.resetOtpKey(dto.email));
     const otp = this.generateOtp();
     await this.saveOtp(this.resetOtpKey(dto.email), otp);
-    await this.mail.sendOtp(dto.email, otp);
+    await this.sendOtpMail(this.resetOtpKey(dto.email), dto.email, otp);
     return { message: 'Nếu email tồn tại, mã OTP đã được gửi' };
   }
 

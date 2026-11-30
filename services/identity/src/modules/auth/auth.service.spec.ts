@@ -213,6 +213,46 @@ describe('AuthService', () => {
         'NT-IDN-1012',
       );
     });
+
+    // B30 (NT.IDENTITY Component_Class_Design §2.2): mail lỗi thì gỡ khoá chờ, bỏ OTP chưa tới tay ai
+    const mailFailed = () =>
+      new BusinessException(
+        503,
+        'NT-IDN-1012',
+        'Không gửi được email, vui lòng thử lại',
+      );
+
+    it('đăng ký: mail lỗi → xoá khoá chờ và OTP, gửi lại ngay không bị 429', async () => {
+      mail.sendOtp.mockRejectedValueOnce(mailFailed());
+      expectError(
+        await errorOf(service.sendOtp({ email: 'a@b.c' })),
+        503,
+        'NT-IDN-1012',
+      );
+      expect(redis.store.has('otp:a@b.c:cooldown')).toBe(false);
+      expect(redis.store.has('otp:a@b.c')).toBe(false);
+
+      await expect(service.sendOtp({ email: 'a@b.c' })).resolves.toEqual({
+        message: 'Đã gửi OTP, vui lòng kiểm tra email',
+      });
+      expect(redis.store.has('otp:a@b.c:cooldown')).toBe(true);
+    });
+
+    it('quên mật khẩu: mail lỗi → xoá khoá chờ và OTP, gửi lại ngay không bị 429', async () => {
+      repo.findOne.mockResolvedValue(user({ email: 'a@b.c' }));
+      mail.sendOtp.mockRejectedValueOnce(mailFailed());
+      expectError(
+        await errorOf(service.forgotPassword({ email: 'a@b.c' })),
+        503,
+        'NT-IDN-1012',
+      );
+      expect(redis.store.has('reset_otp:a@b.c:cooldown')).toBe(false);
+      expect(redis.store.has('reset_otp:a@b.c')).toBe(false);
+
+      await expect(service.forgotPassword({ email: 'a@b.c' })).resolves.toEqual(
+        { message: 'Nếu email tồn tại, mã OTP đã được gửi' },
+      );
+    });
   });
 
   describe('register', () => {
