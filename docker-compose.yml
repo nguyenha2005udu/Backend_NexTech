@@ -283,8 +283,8 @@ services:
       PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-dev}
       PAYOS_API_KEY: ${PAYOS_API_KEY:-dev}
       PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-dev-checksum}
-      PAYOS_RETURN_URL: ${PAYOS_RETURN_URL:-http://localhost:3000/payment/success}
-      PAYOS_CANCEL_URL: ${PAYOS_CANCEL_URL:-http://localhost:3000/payment/cancel}
+      PAYOS_RETURN_URL: ${PAYOS_RETURN_URL:-http://localhost:3000/checkout/result}
+      PAYOS_CANCEL_URL: ${PAYOS_CANCEL_URL:-http://localhost:3000/checkout/result}
       PAYOS_TIMEOUT_MS: ${PAYOS_TIMEOUT_MS:-5000}
       # Redis + khoá đơn có thời hạn (T3.9 — NT.ORDER_HOLD API_Spec §5, BR-20). Dùng chung container với identity,
       # DB 1 ghi cứng để không đụng key của identity (DB 0). .env đặt REDIS_HOST=localhost cho npm run dev thì
