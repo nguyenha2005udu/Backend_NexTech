@@ -159,8 +159,8 @@ export function payosConfig(env: NodeJS.ProcessEnv = process.env): PayosConfig {
     clientId: env.PAYOS_CLIENT_ID ?? 'dev',
     apiKey: env.PAYOS_API_KEY ?? 'dev',
     checksumKey: env.PAYOS_CHECKSUM_KEY ?? 'dev-checksum',
-    returnUrl: env.PAYOS_RETURN_URL ?? 'http://localhost:3000/payment/success',
-    cancelUrl: env.PAYOS_CANCEL_URL ?? 'http://localhost:3000/payment/cancel',
+    returnUrl: env.PAYOS_RETURN_URL ?? 'http://localhost:3000/checkout/result',
+    cancelUrl: env.PAYOS_CANCEL_URL ?? 'http://localhost:3000/checkout/result',
     timeoutMs: Number(env.PAYOS_TIMEOUT_MS ?? 5000),
   };
 }

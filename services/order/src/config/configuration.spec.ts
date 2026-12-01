@@ -129,8 +129,8 @@ describe('payosConfig', () => {
       clientId: 'dev',
       apiKey: 'dev',
       checksumKey: 'dev-checksum',
-      returnUrl: 'http://localhost:3000/payment/success',
-      cancelUrl: 'http://localhost:3000/payment/cancel',
+      returnUrl: 'http://localhost:3000/checkout/result',
+      cancelUrl: 'http://localhost:3000/checkout/result',
       timeoutMs: 5000,
     });
   });
