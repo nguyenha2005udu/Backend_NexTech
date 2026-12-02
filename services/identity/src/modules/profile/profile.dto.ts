@@ -1,5 +1,5 @@
-// Chép nguyên từ be/src/users/profile/profile.dto.ts
-import { Type } from 'class-transformer';
+// Chép từ be/src/users/profile/profile.dto.ts. Đổi: phone_number theo B44 (NT.IDENTITY v1.8 API_Spec §1.1)
+import { Transform, Type } from 'class-transformer';
 import {
   IsOptional,
   IsString,
@@ -11,6 +11,7 @@ import {
   Matches,
   ValidateNested,
 } from 'class-validator';
+import { PHONE_MESSAGE, stripSpaces, VN_PHONE } from './phone';
 
 // ---------- PUT /users/me ----------
 export class UpdateMeDto {
@@ -19,9 +20,11 @@ export class UpdateMeDto {
   @MaxLength(150)
   full_name?: string;
 
+  // B44: bỏ khoảng trắng rồi kiểm số di động VN (phone.ts)
   @IsOptional()
+  @Transform(stripSpaces)
   @IsString()
-  @Matches(/^[0-9+ ]{8,15}$/, { message: 'Số điện thoại không hợp lệ' })
+  @Matches(VN_PHONE, { message: PHONE_MESSAGE })
   phone_number?: string;
 
   @IsOptional()
