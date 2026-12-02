@@ -4,6 +4,7 @@
 // - Bỏ orderItemRepo, import Order/OrderItem/User. createReview hỏi order qua OrderClient (BR-11) thay JOIN
 //   order_items, lưu snapshot tên từ IdentityClient (Processing_Flow §3, T2.5). Lỗi có mã NT-CAT-1006/1007.
 // - createReview tính lại products.rating trong cùng transaction (B33, Processing_Flow §3 v1.7).
+// - findAll: search bỏ dấu, tách từ, thoát LIKE (B41); lọc ram/cpu; thêm findSpecFacets (B42) — Processing_Flow §10 v1.8.
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BusinessException } from '@nextech/service-kit';
@@ -20,6 +21,13 @@ import {
   QueryProductReviewDto,
 } from './product.dto';
 import { recalculateProductRating } from './product-rating';
+import { toLikeTerms } from './search-terms';
+import {
+  cpuBrandSql,
+  parseCpuList,
+  parseRamList,
+  ramGbSql,
+} from './spec-filters';
 
 @Injectable()
 export class ProductService {
@@ -42,6 +50,8 @@ export class ProductService {
       tag,
       minPrice,
       maxPrice,
+      ram,
+      cpu,
       sort,
       page = 1,
       limit = 20,
@@ -61,12 +71,13 @@ export class ProductService {
     if (search) {
       // Tên sản phẩm phần lớn là tiếng Anh ("Apple Watch...") trong khi khách gõ
       // "đồng hồ" — khớp thêm tên danh mục để từ khoá tiếng Việt không ra 0 kết quả.
-      qb.andWhere(
-        '(product.name ILIKE :search OR category.name ILIKE :search)',
-        {
-          search: `%${search}%`,
-        },
-      );
+      // B41: mỗi từ phải khớp tên sản phẩm hoặc tên danh mục, so sau unaccent (gõ không dấu vẫn ra).
+      toLikeTerms(search).forEach((term, i) => {
+        qb.andWhere(
+          `(unaccent(product.name) ILIKE unaccent(:term${i}) OR unaccent(category.name) ILIKE unaccent(:term${i}))`,
+          { [`term${i}`]: term },
+        );
+      });
     }
     if (categoryId) {
       qb.andWhere('product.category_id = :categoryId', { categoryId });
@@ -82,6 +93,21 @@ export class ProductService {
     }
     if (maxPrice !== undefined) {
       qb.andWhere('product.price <= :maxPrice', { maxPrice });
+    }
+    // B42: EXISTS trong cùng câu, không thêm truy vấn
+    if (ram) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM product_specs s WHERE s.product_id = product.id
+           AND lower(s.spec_key) = 'ram' AND ${ramGbSql('s')} IN (:...ramList))`,
+        { ramList: parseRamList(ram) },
+      );
+    }
+    if (cpu) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM product_specs s WHERE s.product_id = product.id
+           AND lower(s.spec_key) = 'cpu' AND lower(${cpuBrandSql('s')}) IN (:...cpuList))`,
+        { cpuList: parseCpuList(cpu) },
+      );
     }
 
     switch (sort) {
@@ -139,6 +165,29 @@ export class ProductService {
       .orderBy('product.brand', 'ASC')
       .getRawMany<{ brand: string }>();
     return rows.map((r) => r.brand);
+  }
+
+  // ---------- GET /api/products/spec-facets (route 33, B42) ----------
+  /** Giá trị cho bộ lọc RAM (GB tăng dần), CPU (hãng, gộp hoa thường) của sản phẩm đang bán. 1 truy vấn */
+  async findSpecFacets(): Promise<{ ram: number[]; cpu: string[] }> {
+    const [row] = await this.dataSource.query<
+      Array<{ ram: number[] | null; cpu: string[] | null }>
+    >(
+      `WITH s AS (
+         SELECT ps.* FROM product_specs ps
+         JOIN products p ON p.id = ps.product_id AND p.is_active = true
+       )
+       SELECT
+         (SELECT array_agg(gb ORDER BY gb) FROM (
+            SELECT DISTINCT ${ramGbSql('s')} AS gb FROM s WHERE lower(s.spec_key) = 'ram'
+          ) r WHERE gb IS NOT NULL) AS ram,
+         (SELECT array_agg(brand ORDER BY lower(brand)) FROM (
+            SELECT min(${cpuBrandSql('s')}) AS brand FROM s
+            WHERE lower(s.spec_key) = 'cpu' AND ${cpuBrandSql('s')} <> ''
+            GROUP BY lower(${cpuBrandSql('s')})
+          ) c) AS cpu`,
+    );
+    return { ram: row?.ram ?? [], cpu: row?.cpu ?? [] };
   }
 
   /** Danh mục đang có sản phẩm active — /internal/products/facets dùng ở T8.4 */

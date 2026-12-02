@@ -153,6 +153,30 @@ describe('AdminOrderService (Postgres thật)', () => {
     expect(n).toBeLessThanOrEqual(3);
   });
 
+  // B40 (NT.ORDER v1.9 route 10): địa chỉ giao từ snapshot orders.shipping_*, cùng shape GET /api/orders/:id
+  it('findOne: kèm shipping_address từ snapshot, số truy vấn không đổi (B40)', async () => {
+    const id = await seedOrder(db.ds, {
+      user_id: randomUUID(),
+      status: 'pending',
+    });
+    await db.ds.query(
+      `UPDATE orders SET shipping_recipient_name = 'Trần B', shipping_phone_number = '0912345678' WHERE id = $1`,
+      [id],
+    );
+
+    const q = countQueries();
+    const res = await service.findOne(id);
+    const n = q.count;
+    q.restore();
+
+    expect(res.shipping_address).toEqual({
+      full_address: '1 Lê Lợi',
+      recipient_name: 'Trần B',
+      phone_number: '0912345678',
+    });
+    expect(n).toBeLessThanOrEqual(3);
+  });
+
   it('updateStatus paid → shipped ghi DB; ≤ 6 truy vấn', async () => {
     const id = await seedOrder(db.ds, {
       user_id: randomUUID(),

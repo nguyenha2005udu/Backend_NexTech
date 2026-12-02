@@ -1,4 +1,5 @@
-// Chép nguyên từ be/src/users/address/address.dto.ts
+// Chép từ be/src/users/address/address.dto.ts. Đổi: phone_number theo B44 (NT.IDENTITY v1.8 API_Spec §1.1)
+import { Transform } from 'class-transformer';
 import {
   IsString,
   IsOptional,
@@ -6,6 +7,7 @@ import {
   MaxLength,
   Matches,
 } from 'class-validator';
+import { PHONE_MESSAGE, stripSpaces, VN_PHONE } from '../profile/phone';
 
 // ---------- POST /users/me/addresses ----------
 export class CreateAddressDto {
@@ -18,9 +20,11 @@ export class CreateAddressDto {
   @MaxLength(150)
   recipient_name?: string;
 
+  // B44: bỏ khoảng trắng rồi kiểm số di động VN (profile/phone.ts)
   @IsOptional()
+  @Transform(stripSpaces)
   @IsString()
-  @Matches(/^[0-9+ ]{8,15}$/, { message: 'Số điện thoại không hợp lệ' })
+  @Matches(VN_PHONE, { message: PHONE_MESSAGE })
   phone_number?: string;
 
   @IsOptional()
@@ -40,9 +44,11 @@ export class UpdateAddressDto {
   @MaxLength(150)
   recipient_name?: string;
 
+  // B44: bỏ khoảng trắng rồi kiểm số di động VN (profile/phone.ts)
   @IsOptional()
+  @Transform(stripSpaces)
   @IsString()
-  @Matches(/^[0-9+ ]{8,15}$/, { message: 'Số điện thoại không hợp lệ' })
+  @Matches(VN_PHONE, { message: PHONE_MESSAGE })
   phone_number?: string;
 
   @IsOptional()

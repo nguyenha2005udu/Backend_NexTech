@@ -8,7 +8,11 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
-import { BusinessException, OutboxWriter } from '@nextech/service-kit';
+import {
+  BusinessException,
+  GEN_ERROR,
+  OutboxWriter,
+} from '@nextech/service-kit';
 import { In, Repository } from 'typeorm';
 import { servicesConfig } from '../../config/configuration';
 import { PriceAlert } from '../../database/entities/price-alert.entity';
@@ -96,6 +100,15 @@ export class PriceAlertService {
       where: { id: dto.product_id },
     });
     if (!product) throw productNotFound();
+
+    // B43 (API_Spec §1.3): giá mong muốn ≥ giá hiện tại thì theo dõi vô nghĩa. Dùng dòng đã đọc, không thêm truy vấn
+    if (dto.target_price >= Number(product.price)) {
+      throw new BusinessException(
+        HttpStatus.BAD_REQUEST,
+        GEN_ERROR.INVALID_INPUT,
+        'Giá mong muốn phải thấp hơn giá hiện tại',
+      );
+    }
 
     // Mỗi user chỉ theo dõi 1 sản phẩm 1 lần, tránh nhận nhiều thông báo trùng
     const existing = await this.alertRepo.findOne({

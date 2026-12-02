@@ -132,6 +132,12 @@ export class AdminOrderService {
       total: order.total,
       status: order.status,
       note: order.note,
+      // B40 (NT.ORDER v1.9): be/ không trả; snapshot lúc đặt, cùng shape GET /api/orders/:id
+      shipping_address: {
+        full_address: order.shipping_full_address,
+        recipient_name: order.shipping_recipient_name,
+        phone_number: order.shipping_phone_number,
+      },
       payment: order.payment ?? null,
       payment_expires_at: paymentExpiresAt(order),
       created_at: order.created_at,

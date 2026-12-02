@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { BusinessException } from '@nextech/service-kit';
+import { BusinessException, GEN_ERROR } from '@nextech/service-kit';
 import { DiscountCode } from '../../database/entities/discount-code.entity';
 import { PRM_ERROR } from '../../errors';
 import {
@@ -11,13 +11,56 @@ import {
 } from './discount-code.admin.dto';
 
 // Chép từ be/src/admin/discountcode/discountcode.admin.service.ts.
-// Chỉ đổi: NotFoundException → NT-PRM-1010, ConflictException → NT-PRM-1011 (giữ câu chữ).
+// Đổi: NotFoundException → NT-PRM-1010, ConflictException → NT-PRM-1011 (giữ câu chữ).
+// B26 (NT.PROMOTION v1.3 API_Spec §1.1): create, update gọi assertRules trước khi ghi.
+
+/** Giá trị sẽ được lưu của các trường luật B26 (undefined = không gửi) */
+interface RuleInput {
+  discount_type?: string;
+  discount_value?: number;
+  valid_from?: Date | null;
+  valid_until?: Date | null;
+}
+
+const invalid = (message: string) =>
+  new BusinessException(
+    HttpStatus.BAD_REQUEST,
+    GEN_ERROR.INVALID_INPUT,
+    message,
+  );
+
 @Injectable()
 export class AdminDiscountCodeService {
   constructor(
     @InjectRepository(DiscountCode)
     private readonly discountRepo: Repository<DiscountCode>,
   ) {}
+
+  /**
+   * Mỗi luật chỉ chạy khi body có trường của luật đó, so bằng giá trị gửi lên hoặc giá trị đang lưu (current).
+   * Mã lưu trước v1.3 (vd 150%) vẫn tạm dừng được bằng PUT { is_active: false }.
+   */
+  private assertRules(next: RuleInput, current?: DiscountCode): void {
+    if (next.discount_type !== undefined || next.discount_value !== undefined) {
+      const type = next.discount_type ?? current?.discount_type;
+      // bigint từ pg là chuỗi (api-convention §8)
+      const value = Number(next.discount_value ?? current?.discount_value);
+      if (type === 'percent' && value > 100) {
+        throw invalid('Phần trăm giảm không được vượt quá 100');
+      }
+    }
+    if (next.valid_from !== undefined || next.valid_until !== undefined) {
+      const from =
+        next.valid_from !== undefined ? next.valid_from : current?.valid_from;
+      const until =
+        next.valid_until !== undefined
+          ? next.valid_until
+          : current?.valid_until;
+      if (from && until && until < from) {
+        throw invalid('Ngày kết thúc phải sau ngày bắt đầu');
+      }
+    }
+  }
 
   private async findOrFail(id: string): Promise<DiscountCode> {
     const discount = await this.discountRepo.findOne({ where: { id } });
@@ -123,6 +166,14 @@ export class AdminDiscountCodeService {
       );
     }
 
+    // Cùng cách đổi ngày như lúc lưu ở dưới
+    this.assertRules({
+      discount_type: dto.discount_type,
+      discount_value: dto.discount_value,
+      valid_from: dto.valid_from ? new Date(dto.valid_from) : undefined,
+      valid_until: dto.valid_until ? new Date(dto.valid_until) : undefined,
+    });
+
     const discount = this.discountRepo.create({
       code: dto.code,
       description: dto.description ?? null,
@@ -158,6 +209,19 @@ export class AdminDiscountCodeService {
   // PUT /api/admin/discount-codes/:id
   async update(id: string, dto: UpdateDiscountCodeDto) {
     const discount = await this.findOrFail(id);
+
+    // Cùng cách đổi ngày như lúc gán ở dưới (giữ be/: new Date(giá trị gửi lên))
+    this.assertRules(
+      {
+        discount_type: dto.discount_type,
+        discount_value: dto.discount_value,
+        valid_from:
+          dto.valid_from !== undefined ? new Date(dto.valid_from) : undefined,
+        valid_until:
+          dto.valid_until !== undefined ? new Date(dto.valid_until) : undefined,
+      },
+      discount,
+    );
 
     if (dto.category !== undefined) discount.category = dto.category;
     if (dto.discount_type !== undefined)
