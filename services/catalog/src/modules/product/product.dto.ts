@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -43,6 +44,22 @@ export class QueryProductDto {
   @IsNumber()
   @Min(0)
   maxPrice?: number;
+
+  // B42 (NT.CATALOG v1.8 API_Spec §1.1): dung lượng RAM (GB), vd ?ram=8,16
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{1,4}(,\d{1,4}){0,9}$/, {
+    message: 'ram phải là danh sách số GB cách nhau dấu phẩy, vd 8,16',
+  })
+  ram?: string;
+
+  // B42: hãng chip, vd ?cpu=Intel,AMD (không phân biệt hoa thường)
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z]{2,20}(,[A-Za-z]{2,20}){0,9}$/, {
+    message: 'cpu phải là danh sách hãng chip cách nhau dấu phẩy, vd Intel,AMD',
+  })
+  cpu?: string;
 
   @IsOptional()
   @IsIn(['price_asc', 'price_desc', 'rating_desc', 'newest'])

@@ -34,6 +34,13 @@ export class ProductController {
     return this.productService.findAllBrands();
   }
 
+  // GET /api/products/spec-facets - giá trị bộ lọc RAM, CPU (B42, NT.CATALOG v1.8 route 33).
+  // Phải đứng trước ':id' (Nest đăng ký route theo thứ tự khai báo).
+  @Get('spec-facets')
+  findSpecFacets() {
+    return this.productService.findSpecFacets();
+  }
+
   // GET /api/products/:id - chi tiết sản phẩm
   @Get(':id')
   findOne(@Param('id') id: string) {
