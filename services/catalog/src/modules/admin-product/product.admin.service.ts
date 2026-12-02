@@ -24,6 +24,7 @@ import {
   UpdateProductSpecDto,
 } from './product.admin.dto';
 import { CAT_ERROR, productNotFound } from '../../errors';
+import { recalculateProductRating } from '../product/product-rating';
 
 @Injectable()
 export class AdminProductService {
@@ -201,18 +202,9 @@ export class AdminProductService {
     };
   }
 
+  // Thân hàm chuyển sang product-rating.ts để createReview dùng trong transaction (B33)
   async recalculateRating(productId: string): Promise<string | null> {
-    const raw = await this.reviewRepo
-      .createQueryBuilder('review')
-      .select('AVG(review.rating)', 'avg')
-      .where('review.product_id = :productId', { productId })
-      .getRawOne<{ avg: string | null }>();
-
-    const avg = raw?.avg;
-    const rating =
-      avg !== null && avg !== undefined ? Number(avg).toFixed(1) : null;
-    await this.productRepo.update({ id: productId }, { rating });
-    return rating;
+    return recalculateProductRating(this.productRepo.manager, productId);
   }
 
   // DELETE /api/admin/products/:id

@@ -3,10 +3,11 @@
 // - findReviews: bỏ relations user, đọc snapshot user_name/user_avatar_url.
 // - Bỏ orderItemRepo, import Order/OrderItem/User. createReview hỏi order qua OrderClient (BR-11) thay JOIN
 //   order_items, lưu snapshot tên từ IdentityClient (Processing_Flow §3, T2.5). Lỗi có mã NT-CAT-1006/1007.
+// - createReview tính lại products.rating trong cùng transaction (B33, Processing_Flow §3 v1.7).
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BusinessException } from '@nextech/service-kit';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Product } from '../../database/entities/product.entity';
 import { ProductReview } from '../../database/entities/product-review.entity';
 import { IdentityClient } from '../../clients/identity.client';
@@ -18,6 +19,7 @@ import {
   QueryProductDto,
   QueryProductReviewDto,
 } from './product.dto';
+import { recalculateProductRating } from './product-rating';
 
 @Injectable()
 export class ProductService {
@@ -28,6 +30,7 @@ export class ProductService {
     private readonly reviewRepo: Repository<ProductReview>,
     private readonly orders: OrderClient,
     private readonly identity: IdentityClient,
+    private readonly dataSource: DataSource,
   ) {}
 
   // ---------- GET /api/products ----------
@@ -89,7 +92,10 @@ export class ProductService {
         qb.orderBy('product.price', 'DESC');
         break;
       case 'rating_desc':
-        qb.orderBy('product.rating', 'DESC', 'NULLS LAST').addOrderBy('product.id', 'DESC');
+        qb.orderBy('product.rating', 'DESC', 'NULLS LAST').addOrderBy(
+          'product.id',
+          'DESC',
+        );
         break;
       case 'newest':
       default:
@@ -211,9 +217,10 @@ export class ProductService {
   // Tạm thời tới T2.5: BR-11 cần hỏi order-service đã mua chưa (Processing_Flow §3).
 
   /**
-   * BR-11 (be/ createReview + NT.CATALOG Processing_Flow §3). Không bọc transaction: không giữ
-   * transaction khi gọi HTTP (coding-convention §4). Số truy vấn 3 (sản phẩm, đã đánh giá, chèn),
-   * lời gọi HTTP 2 cố định (order, identity).
+   * BR-11 (be/ createReview + NT.CATALOG Processing_Flow §3). Kiểm tra và gọi HTTP ở ngoài transaction
+   * (coding-convention §4). Transaction chỉ bọc khoá sản phẩm → chèn → tính lại rating (B33, v1.7):
+   * khoá dòng để hai người đánh giá cùng lúc thì AVG của người sau thấy đánh giá của người trước.
+   * Số truy vấn 6 (sản phẩm, đã đánh giá, khoá, chèn, AVG, cập nhật), lời gọi HTTP 2 (order, identity).
    */
   async createReview(
     productId: string,
@@ -253,7 +260,18 @@ export class ProductService {
       content: dto.content ?? null,
     });
     try {
-      return await this.reviewRepo.save(review);
+      return await this.dataSource.transaction(async (m) => {
+        // Sản phẩm bị xoá sau bước kiểm tra đầu: trả như bước đầu
+        const locked = await m.findOne(Product, {
+          where: { id: productId },
+          select: { id: true },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!locked) throw productNotFound();
+        const saved = await m.withRepository(this.reviewRepo).save(review);
+        await recalculateProductRating(m, productId);
+        return saved;
+      });
     } catch (err) {
       // Hai request cùng lúc cùng vượt bước kiểm tra đọc: unique index chặn, trả đúng mã như trên (B1)
       if (isUniqueViolation(err, 'ux_reviews_user_product')) {

@@ -1,10 +1,23 @@
 import { BusinessException, UpstreamError } from '@nextech/service-kit';
-import { QueryFailedError, type Repository } from 'typeorm';
+import {
+  QueryFailedError,
+  type DataSource,
+  type EntityManager,
+  type Repository,
+} from 'typeorm';
 import type { IdentityClient } from '../../clients/identity.client';
 import type { OrderClient } from '../../clients/order.client';
 import { Product } from '../../database/entities/product.entity';
 import { ProductReview } from '../../database/entities/product-review.entity';
+import { recalculateProductRating } from './product-rating';
 import { ProductService } from './product.service';
+
+jest.mock('./product-rating', () => ({
+  recalculateProductRating: jest.fn().mockResolvedValue('4.5'),
+}));
+const recalc = recalculateProductRating as jest.MockedFunction<
+  typeof recalculateProductRating
+>;
 
 // Hành vi giữ nguyên be/src/users/product/product.service.ts. Đổi do tách service:
 // - "Không tìm thấy sản phẩm" có mã NT-CAT-1005 (API_Spec §4), giữ câu chữ.
@@ -32,6 +45,9 @@ describe('ProductService', () => {
   };
   let orders: { hasPurchased: jest.Mock };
   let identity: { getUserSnapshot: jest.Mock };
+  // Transaction giả: withRepository trả lại reviewRepo để các assert cũ trên reviewRepo.save vẫn đúng
+  let manager: { findOne: jest.Mock; withRepository: jest.Mock };
+  let dataSource: { transaction: jest.Mock };
   let service: ProductService;
 
   beforeEach(() => {
@@ -53,11 +69,22 @@ describe('ProductService', () => {
         avatar_url: 'https://a.jpg',
       }),
     };
+    manager = {
+      findOne: jest.fn().mockResolvedValue({ id: 'p1' }),
+      withRepository: jest.fn(() => reviewRepo),
+    };
+    dataSource = {
+      transaction: jest.fn((cb: (m: EntityManager) => unknown) =>
+        cb(manager as unknown as EntityManager),
+      ),
+    };
+    recalc.mockClear();
     service = new ProductService(
       productRepo as unknown as Repository<Product>,
       reviewRepo as unknown as Repository<ProductReview>,
       orders as unknown as OrderClient,
       identity as unknown as IdentityClient,
+      dataSource as unknown as DataSource,
     );
   });
 
@@ -279,6 +306,39 @@ describe('ProductService', () => {
 
       expect(err).toBeInstanceOf(BusinessException);
       expect(err.code).toBe('NT-CAT-1007');
+    });
+
+    // B33 (Processing_Flow §3 v1.7): khoá sản phẩm → lưu → tính lại rating, cùng một transaction
+    it('lưu trong transaction: khoá dòng sản phẩm, lưu, rồi tính lại rating (B33)', async () => {
+      await service.createReview('p1', 'u1', dto);
+
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      expect(manager.findOne).toHaveBeenCalledWith(Product, {
+        where: { id: 'p1' },
+        select: { id: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(reviewRepo.save).toHaveBeenCalledTimes(1);
+      expect(recalc).toHaveBeenCalledWith(manager, 'p1');
+      // thứ tự: khoá trước khi lưu, lưu trước khi tính
+      const lockAt = manager.findOne.mock.invocationCallOrder[0];
+      const saveAt = reviewRepo.save.mock.invocationCallOrder[0];
+      const recalcAt = recalc.mock.invocationCallOrder[0];
+      expect(lockAt).toBeLessThan(saveAt);
+      expect(saveAt).toBeLessThan(recalcAt);
+    });
+
+    it('sản phẩm bị xoá sau bước kiểm tra đầu → 404 NT-CAT-1005, không lưu (B33)', async () => {
+      manager.findOne.mockResolvedValue(null);
+      await expectProductNotFound(service.createReview('p1', 'u1', dto));
+      expect(reviewRepo.save).not.toHaveBeenCalled();
+      expect(recalc).not.toHaveBeenCalled();
+    });
+
+    it('đã đánh giá trước đó → không mở transaction (B33)', async () => {
+      reviewRepo.findOne.mockResolvedValue({ id: 'r0' });
+      await errOf(service.createReview('p1', 'u1', dto));
+      expect(dataSource.transaction).not.toHaveBeenCalled();
     });
 
     it('lỗi DB khác → ném nguyên', async () => {
