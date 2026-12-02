@@ -28,7 +28,10 @@ describe('PriceAlertService', () => {
       create: jest.fn((v: object) => ({ ...v })),
       save: jest.fn((v: object) => Promise.resolve({ id: 'a1', ...v })),
     };
-    productRepo = { findOne: jest.fn().mockResolvedValue({ id: 'p1' }) };
+    // price bigint là chuỗi như pg trả về
+    productRepo = {
+      findOne: jest.fn().mockResolvedValue({ id: 'p1', price: '200000' }),
+    };
     imageRepo = { find: jest.fn().mockResolvedValue([]) };
     service = new PriceAlertService(
       alertRepo as unknown as Repository<PriceAlert>,
@@ -136,6 +139,24 @@ describe('PriceAlertService', () => {
         message: 'Bạn đang theo dõi giá sản phẩm này rồi',
       });
     });
+
+    // B43 (NT.CATALOG v1.8 API_Spec §1.3): sau kiểm sản phẩm, trước kiểm trùng
+    it.each([[200000], [250000]])(
+      'target_price %d ≥ giá hiện tại 200000 → 400 NT-GEN-0001, không ghi (B43)',
+      async (target_price) => {
+        const err = await errOf(
+          service.create('u1', { product_id: 'p1', target_price }),
+        );
+
+        expect(err.getStatus()).toBe(400);
+        expect(err.code).toBe('NT-GEN-0001');
+        expect(err.getResponse()).toMatchObject({
+          message: 'Giá mong muốn phải thấp hơn giá hiện tại',
+        });
+        expect(alertRepo.findOne).not.toHaveBeenCalled();
+        expect(alertRepo.save).not.toHaveBeenCalled();
+      },
+    );
 
     it('tạo mới: notify_channel mặc định app, trả shape be/', async () => {
       const res = await service.create('u1', dto);
