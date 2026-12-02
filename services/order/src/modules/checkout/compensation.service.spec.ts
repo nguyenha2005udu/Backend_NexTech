@@ -70,10 +70,12 @@ describe('CompensationService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     m.update.mockResolvedValue({ affected: 1 });
+    // Mặc định: đơn đã trả 202 (notify_on_finish = true) → có order.failed (NT.MESSAGING API_Spec §3, D1)
     m.findOne.mockResolvedValue({
       id: 'o1',
       user_id: 'u1',
       failure_message: 'Hết hàng',
+      notify_on_finish: true,
     });
     orders.update.mockResolvedValue({ affected: 1 });
     tasks.update.mockResolvedValue({ affected: 1 });
@@ -191,6 +193,34 @@ describe('CompensationService', () => {
           }) as unknown,
         }),
       );
+    });
+
+    // D1 (sổ vấn đề): order.failed chỉ khi saga kết thúc thất bại SAU khi đã trả 202. Người mua nhận
+    // lỗi 4xx/503 ngay trong request thì không phát (NT.MESSAGING API_Spec §3, NT.CHECKOUT_SAGA §finish)
+    it('đơn chưa trả 202 (notify_on_finish = false) → failed nhưng không phát order.failed (D1)', async () => {
+      m.findOne.mockResolvedValue({
+        id: 'o1',
+        user_id: 'u1',
+        failure_message: 'Hết hàng',
+        notify_on_finish: false,
+      });
+      tasks.find.mockResolvedValue([task('t1', 'release_stock', 1)]);
+
+      await svc.run('o1');
+
+      expect(orders.update).toHaveBeenCalledWith(
+        { id: 'o1', status: 'processing', saga_step: 'compensating' },
+        { status: 'failed', saga_step: 'compensated' },
+      );
+      expect(m.findOne).toHaveBeenCalledWith(
+        Order,
+        expect.objectContaining({
+          select: expect.objectContaining({
+            notify_on_finish: true,
+          }) as unknown,
+        }),
+      );
+      expect(m.insert).not.toHaveBeenCalledWith(OutboxEvent, expect.anything());
     });
 
     it('promotion lỗi vẫn nhả kho; ghi attempts, last_error; không finish (test 14)', async () => {

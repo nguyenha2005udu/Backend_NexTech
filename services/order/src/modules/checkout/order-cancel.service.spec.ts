@@ -241,5 +241,30 @@ describe('OrderCancelService', () => {
       await svc.cancel(m as unknown as EntityManager, order(), 'admin');
       expect(compensation.run).not.toHaveBeenCalled();
     });
+
+    // NT.MESSAGING API_Spec §3, NT.CHECKOUT_SAGA Component_Class_Design cancel: `reason` tuỳ chọn —
+    // hệ thống huỷ vì quá hạn gửi payment_timeout để notification báo đúng câu (D2, phát hiện khi review)
+    it('hệ thống huỷ vì quá hạn → order.cancelled kèm reason payment_timeout', async () => {
+      await svc.cancel(
+        m as unknown as EntityManager,
+        order(),
+        'system',
+        'payment_timeout',
+      );
+      expect(m.insert).toHaveBeenCalledWith(
+        OutboxEvent,
+        expect.objectContaining({
+          routing_key: 'order.cancelled',
+          payload: expect.objectContaining({
+            data: {
+              order_id: 'o1',
+              user_id: 'u1',
+              cancelled_by: 'system',
+              reason: 'payment_timeout',
+            },
+          }) as unknown,
+        }),
+      );
+    });
   });
 });

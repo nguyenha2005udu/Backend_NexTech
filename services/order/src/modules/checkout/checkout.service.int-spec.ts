@@ -473,10 +473,9 @@ describe('CheckoutService (Postgres thật)', () => {
       expect(promotion.redeem).not.toHaveBeenCalled();
       expect(catalog.release).toHaveBeenCalledTimes(1);
       const [o] = await ordersOf(u);
-      // T4.1: không có order.created; có order.failed kèm lý do
-      expect((await eventsOf(o.id)).map((e) => e.type)).toEqual([
-        'order.failed',
-      ]);
+      // T4.1: không có order.created. D1: lỗi trả ngay trong request → không phát order.failed
+      // (chỉ phát khi saga thất bại sau khi đã trả 202 — NT.MESSAGING API_Spec §3)
+      expect(await eventsOf(o.id)).toEqual([]);
       expect(o).toMatchObject({
         status: 'failed',
         saga_step: 'compensated',
@@ -488,8 +487,8 @@ describe('CheckoutService (Postgres thật)', () => {
       ]);
       expect(await cartItemIds(u)).toEqual(lines);
       // giỏ 1 + tạo đơn 2 + start 2 + run (SELECT + done) 2 + finish 1
-      // T4.1: finish + đọc user_id, lý do + outbox order.failed = 10
-      expect(n).toBe(10);
+      // T4.1: finish + đọc user_id, lý do = 9 (D1: không ghi outbox order.failed)
+      expect(n).toBe(9);
     });
 
     it('giữ kho 409 khi có mã → vẫn nhả cả mã (tombstone) dù chưa dùng mã', async () => {
@@ -548,8 +547,8 @@ describe('CheckoutService (Postgres thật)', () => {
         idempotency_key: 'k5',
       });
       // key 1 + giỏ 1 + tạo đơn 2 + setStep 1 + start 2 + run 2 + finish 1
-      // T4.1: + đọc user_id, lý do + outbox order.failed = 12
-      expect(n).toBe(12);
+      // T4.1: + đọc user_id, lý do = 11 (D1: không ghi outbox order.failed)
+      expect(n).toBe(11);
     });
 
     it('test 6 + 23: giữ kho not_executed → 503, failed; nhả key → gửi lại cùng key tạo đơn mới', async () => {
@@ -606,6 +605,17 @@ describe('CheckoutService (Postgres thật)', () => {
       });
       expect(await tasksOf(o.id)).toHaveLength(0);
       expect(catalog.release).not.toHaveBeenCalled();
+
+      // D1: saga thất bại SAU khi đã trả 202 (ví dụ cron thấy hết hàng) → có order.failed kèm lý do
+      await compensation.startForFailedSaga(o, outOfStock());
+      const [after] = await ordersOf(u);
+      expect(after).toMatchObject({
+        status: 'failed',
+        saga_step: 'compensated',
+      });
+      const events = await eventsOf(o.id);
+      expect(events.map((e) => e.type)).toEqual(['order.failed']);
+      expect(events[0].data).toMatchObject({ order_id: o.id, user_id: u });
     });
 
     it('test 9: dùng mã unknown → 202, kho vẫn giữ', async () => {

@@ -2,7 +2,7 @@
 // Mới, không có trong be/: be/ dùng một transaction nên lỗi thì rollback (source-of-truth §2: transaction
 // chung nhiều service → saga). Việc hoàn tác lưu ở saga_tasks để lỗi thì cron (T3.5) thử lại.
 // T3.4: startForFailedSaga, run, finish. OrderCancelService (T3.5) cũng tạo task rồi gọi run.
-// Outbox order.failed khi notify_on_finish: T4.1.
+// T4.1: outbox order.failed trong finish, chỉ khi notify_on_finish (đơn đã trả 202 — D1, 02-12-2026).
 import { HttpException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { UpstreamBusinessError, UpstreamError } from '@nextech/service-kit';
@@ -147,7 +147,9 @@ export class CompensationService {
   }
 
   // Chỉ saga thất bại: đơn đã pending (thắng confirm) hay cancelled (huỷ đơn) không khớp, không đổi (test 20)
-  // T4.1: đơn vừa chuyển failed thì phát order.failed cùng transaction (NT.MESSAGING API_Spec §3)
+  // T4.1: đơn vừa chuyển failed thì phát order.failed cùng transaction (NT.MESSAGING API_Spec §3) —
+  // chỉ khi notify_on_finish: saga kết thúc SAU khi đã trả 202. Người mua đã nhận lỗi ngay trong request
+  // thì không báo thêm (D1, NT.CHECKOUT_SAGA Component_Class_Design finish)
   private async finish(orderId: string): Promise<void> {
     await this.dataSource.transaction(async (m) => {
       const r = await m
@@ -159,9 +161,15 @@ export class CompensationService {
       if (!r.affected) return;
       const o = await m.findOne(Order, {
         where: { id: orderId },
-        select: { id: true, user_id: true, failure_message: true },
+        select: {
+          id: true,
+          user_id: true,
+          failure_message: true,
+          notify_on_finish: true,
+        },
       });
-      if (o) await orderEvents.failed(m, o, o.failure_message);
+      if (o?.notify_on_finish)
+        await orderEvents.failed(m, o, o.failure_message);
     });
   }
 }

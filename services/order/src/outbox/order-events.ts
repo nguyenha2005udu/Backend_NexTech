@@ -24,12 +24,13 @@ export const orderEvents = {
       total: Number(o.total),
     }),
 
-  /** `by`: `user`, `admin`, hoặc `system` (hết hạn giữ hàng) */
-  cancelled: (m: EntityManager, o: OrderRef, by: string) =>
+  /** `by`: `user`, `admin`, hoặc `system` (hết hạn giữ hàng); `reason` tuỳ chọn (`payment_timeout`, BR-19) */
+  cancelled: (m: EntityManager, o: OrderRef, by: string, reason?: string) =>
     writer.enqueue(m, 'order.cancelled', {
       order_id: o.id,
       user_id: o.user_id,
       cancelled_by: by,
+      ...(reason ? { reason } : {}),
     }),
 
   failed: (m: EntityManager, o: OrderRef, reason: string | null) =>
