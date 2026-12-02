@@ -7,7 +7,7 @@
 // Dùng chung cho người mua và admin (NT.ORDER API_Spec route 11), hệ thống khi quá hạn (T3.10).
 // T3.6: giao dịch pending → failed (voidPendingByOrder) trong cùng transaction, như releaseOrderResources của be/.
 // T3.9: cancelByUser bọc withOrderLock (BR-20), bận → 409 NT-ORD-1012. T3.10: gỡ hẹn hạn giữ hàng sau commit; cancel
-// nhận by = system, reason = payment_timeout (HoldExpiryService). Chưa có: outbox order.cancelled (T4.1).
+// nhận by = system, reason = payment_timeout (HoldExpiryService). T4.1: outbox order.cancelled cùng transaction với UPDATE.
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
@@ -97,7 +97,7 @@ export class OrderCancelService {
     const inserted = await m.insert(SagaTask, list);
     // T4.1: order.cancelled cùng transaction. Log để lần ra ai huỷ (chỉ id đơn và vai, không dữ liệu cá
     // nhân — security-policy §5)
-    await orderEvents.cancelled(m, order, by);
+    await orderEvents.cancelled(m, order, by, reason);
     this.logger.log(
       `Đơn ${order.id} huỷ bởi ${by}${reason ? ` (${reason})` : ''}`,
     );

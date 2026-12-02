@@ -1,6 +1,7 @@
 // Chép từ services/promotion/src/test-helpers.ts (T2.1), đổi env sang catalog_*. Trùng 2 service: ứng viên đưa vào service-kit (tech-debt T2.4).
 import 'reflect-metadata';
 import { DataSource, DataSourceOptions } from 'typeorm';
+import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { dataSourceOptions } from './database/typeorm-options';
 
 // Dựng Postgres thật cho *.int-spec.ts (tdd-guide §5: test đồng thời không dùng mock).
@@ -61,5 +62,22 @@ export async function createTestDb(): Promise<TestDb> {
         a.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`),
       );
     },
+  };
+}
+
+// Chép từ services/order/src/test-helpers.ts (B33 cần đo số truy vấn thật, non-functional §1).
+// Đếm câu SQL gửi Postgres, bỏ lệnh điều khiển transaction. q = countQueries(); …; q.count; q.restore().
+export function countQueries() {
+  const spy = jest.spyOn(PostgresQueryRunner.prototype, 'query');
+  return {
+    get count() {
+      return spy.mock.calls.filter(
+        ([sql]) =>
+          !/^(START TRANSACTION|COMMIT|ROLLBACK|SELECT version)/i.test(
+            String(sql),
+          ),
+      ).length;
+    },
+    restore: () => spy.mockRestore(),
   };
 }

@@ -1,6 +1,6 @@
 // Chạy service ở chế độ dev NGOÀI Docker, sửa code là tự build lại và khởi động lại.
 //
-//   npm run dev:infra                 → bật Postgres, Redis, Mailpit trong Docker, dừng container ứng dụng
+//   npm run dev:infra                 → bật Postgres, Redis, RabbitMQ, Mailpit trong Docker, dừng container ứng dụng
 //   npm run dev                       → chạy identity, catalog, promotion, order, notification, assistant, gateway
 //   npm run dev:identity              → chỉ một service (tương tự dev:catalog, dev:promotion, dev:order,
 //                                       dev:notification, dev:assistant, dev:gateway)

@@ -24,7 +24,8 @@ export class NotificationService {
         ...(type ? { type } : {}),
         ...(unread === 'true' ? { is_read: false } : {}),
       },
-      order: { created_at: 'DESC' },
+      // D3: khoá phụ id DESC cho thứ tự ổn định giữa các trang (API_Spec §1, non-functional §1)
+      order: { created_at: 'DESC', id: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
     });

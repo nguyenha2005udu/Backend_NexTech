@@ -87,12 +87,16 @@ export function buildTemplate(event: EventEnvelope): Template {
         'Thanh toán thành công',
         (c) => `Đơn hàng #${c} đã được thanh toán.`,
       );
-    case 'order.cancelled':
-      return orderUpdate(
-        d,
-        'Đơn hàng đã huỷ',
-        (c) => `Đơn hàng #${c} đã được huỷ.`,
+    case 'order.cancelled': {
+      // D2: hệ thống huỷ vì quá hạn thanh toán (BR-19, HoldExpiryService) có câu riêng (API_Spec §2)
+      const timeout =
+        d.cancelled_by === 'system' && d.reason === 'payment_timeout';
+      return orderUpdate(d, 'Đơn hàng đã huỷ', (c) =>
+        timeout
+          ? `Đơn hàng #${c} đã được huỷ do quá hạn thanh toán.`
+          : `Đơn hàng #${c} đã được huỷ.`,
       );
+    }
     case 'order.failed': {
       const reason =
         typeof d.reason === 'string' && d.reason

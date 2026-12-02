@@ -112,6 +112,18 @@ export class IndustryService {
     // Với products - lấy products cho tất cả categories trong ngành
     const categoryIds = activeCategories.map((c) => c.id);
 
+    // B19: không có danh mục đang bật thì `IN ()` rỗng là lỗi cú pháp Postgres (be/ trả 500).
+    // Trả ngay danh sách rỗng, cùng shape, không truy vấn sản phẩm.
+    if (!categoryIds.length) {
+      return {
+        id: industry.id,
+        name: industry.name,
+        icon: industry.icon,
+        categories: [],
+        pagination: { total: 0, page, limit, totalPages: 0 },
+      };
+    }
+
     // Query builder để lấy products với pagination
     const qb = this.productRepo
       .createQueryBuilder('product')

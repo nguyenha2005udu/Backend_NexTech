@@ -165,12 +165,12 @@ export class CreateProductSpecDto {
   spec_key: string;
 
   @IsString()
-  @MaxLength(500)
+  @MaxLength(255) // khớp cột varchar(255) (B34)
   spec_value: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(50)
+  @MaxLength(20) // khớp cột varchar(20) (B34)
   spec_unit?: string;
 }
 
@@ -183,12 +183,12 @@ export class UpdateProductSpecDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(255) // khớp cột varchar(255) (B34)
   spec_value?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(50)
+  @MaxLength(20) // khớp cột varchar(20) (B34)
   spec_unit?: string;
 }
 
