@@ -51,6 +51,38 @@ describe('buildTemplate', () => {
     expect(t.notification).toMatchObject({ type: 'order_update', title, body });
   });
 
+  // D2 (sổ vấn đề), NT.NOTIFICATION API_Spec §2 bảng sự kiện: hệ thống huỷ vì quá hạn thanh toán (BR-19)
+  it('order.cancelled do hệ thống huỷ vì quá hạn thanh toán → câu riêng (D2)', () => {
+    const t = buildTemplate(
+      ev('order.cancelled', {
+        order_id: ORDER,
+        user_id: USER,
+        cancelled_by: 'system',
+        reason: 'payment_timeout',
+      }),
+    );
+    expect(t.notification).toMatchObject({
+      type: 'order_update',
+      title: 'Đơn hàng đã huỷ',
+      body: 'Đơn hàng #A1B2C3D4 đã được huỷ do quá hạn thanh toán.',
+    });
+  });
+
+  it.each([
+    ['admin huỷ, reason payment_timeout', 'admin', 'payment_timeout'],
+    ['hệ thống huỷ vì lý do khác', 'system', 'other'],
+  ])('order.cancelled %s → câu thường (D2)', (_n, by, reason) => {
+    const t = buildTemplate(
+      ev('order.cancelled', {
+        order_id: ORDER,
+        user_id: USER,
+        cancelled_by: by,
+        reason,
+      }),
+    );
+    expect(t.notification.body).toBe('Đơn hàng #A1B2C3D4 đã được huỷ.');
+  });
+
   it('order.failed: nội dung kèm lý do', () => {
     const t = buildTemplate(
       ev('order.failed', {

@@ -44,6 +44,38 @@ describe('NotificationService (Postgres thật)', () => {
     );
   });
 
+  // D3 (sổ vấn đề), API_Spec §1: sắp created_at DESC, id DESC — cùng created_at thì thứ tự ổn định giữa các trang
+  it('cùng created_at → sắp theo id DESC, lật trang không trùng, không sót (D3)', async () => {
+    const tie = randomUUID();
+    const repo = db.ds.getRepository(Notification);
+    const at = new Date('2026-12-01T00:00:00Z');
+    const saved = await repo.save(
+      Array.from({ length: 5 }, () =>
+        repo.create({
+          title: 't',
+          body: 'b',
+          data: null,
+          channel: 'app',
+          user_id: tie,
+          type: 'order_update',
+          created_at: at,
+        }),
+      ),
+    );
+    const expected = saved
+      .map((n) => n.id)
+      .sort()
+      .reverse();
+
+    const seen: string[] = [];
+    for (const page of [1, 2, 3]) {
+      const r = await svc.findMine(tie, { page, limit: 2 });
+      seen.push(...r.items.map((i) => i.id));
+    }
+
+    expect(seen).toEqual(expected);
+  });
+
   it('unread-count trả { count }', async () => {
     await expect(svc.unreadCount(me)).resolves.toEqual({ count: 2 });
   });
