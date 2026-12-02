@@ -113,6 +113,118 @@ describe('AdminDiscountCodeService', () => {
     expect(res).toMatchObject({ id: 'd1', usage_limit: 5, discount_value: 10 });
   });
 
+  // B26 (NT.PROMOTION v1.3 API_Spec §1.1): be/ nhận 150% và ngày ngược
+  describe('luật giá trị (B26)', () => {
+    const PERCENT_MSG = 'Phần trăm giảm không được vượt quá 100';
+    const DATE_MSG = 'Ngày kết thúc phải sau ngày bắt đầu';
+
+    it('create: percent 150 → 400 NT-GEN-0001, không lưu', async () => {
+      repo.findOne.mockResolvedValue(null);
+      await expectBusiness(
+        service.create({
+          code: 'P150',
+          discount_type: 'percent',
+          discount_value: 150,
+        }),
+        400,
+        'NT-GEN-0001',
+        PERCENT_MSG,
+      );
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('create: percent 100 và fixed_amount 150000 → qua', async () => {
+      repo.findOne.mockResolvedValue(null);
+      await expect(
+        service.create({
+          code: 'P100',
+          discount_type: 'percent',
+          discount_value: 100,
+        }),
+      ).resolves.toMatchObject({ discount_value: 100 });
+      await expect(
+        service.create({
+          code: 'F150K',
+          discount_type: 'fixed_amount',
+          discount_value: 150000,
+        }),
+      ).resolves.toMatchObject({ discount_value: 150000 });
+    });
+
+    it('create: valid_until trước valid_from → 400, không lưu', async () => {
+      repo.findOne.mockResolvedValue(null);
+      await expectBusiness(
+        service.create({
+          code: 'NGUOC',
+          discount_type: 'fixed_amount',
+          discount_value: 5000,
+          valid_from: '2026-12-10T00:00:00Z',
+          valid_until: '2026-12-01T00:00:00Z',
+        }),
+        400,
+        'NT-GEN-0001',
+        DATE_MSG,
+      );
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('update: chỉ gửi discount_value 150 khi mã đang percent (giá trị DB dạng chuỗi) → 400', async () => {
+      repo.findOne.mockResolvedValue(
+        code({ discount_value: '10' as unknown as number }),
+      );
+      await expectBusiness(
+        service.update('d1', { discount_value: 150 }),
+        400,
+        'NT-GEN-0001',
+        PERCENT_MSG,
+      );
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('update: đổi sang percent khi giá trị đang lưu 150000 → 400', async () => {
+      repo.findOne.mockResolvedValue(
+        code({ discount_type: 'fixed_amount', discount_value: 150000 }),
+      );
+      await expectBusiness(
+        service.update('d1', { discount_type: 'percent' }),
+        400,
+        'NT-GEN-0001',
+        PERCENT_MSG,
+      );
+    });
+
+    it('update: valid_until trước valid_from đang lưu → 400', async () => {
+      repo.findOne.mockResolvedValue(
+        code({ valid_from: new Date('2026-12-10T00:00:00Z') }),
+      );
+      await expectBusiness(
+        service.update('d1', { valid_until: '2026-12-01T00:00:00Z' }),
+        400,
+        'NT-GEN-0001',
+        DATE_MSG,
+      );
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('update: valid_until null (B24: be/ lưu thành 1970-01-01) → nay 400 vì trước valid_from', async () => {
+      repo.findOne.mockResolvedValue(code());
+      await expectBusiness(
+        service.update('d1', { valid_until: null as unknown as string }),
+        400,
+        'NT-GEN-0001',
+        DATE_MSG,
+      );
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('update: mã cũ đã 150% (lưu trước v1.3), chỉ sửa usage_limit, is_active → qua (tạm dừng được)', async () => {
+      repo.findOne.mockResolvedValue(code({ discount_value: 150 }));
+      await expect(
+        service.update('d1', { usage_limit: 5, is_active: false }),
+      ).resolves.toMatchObject({ is_active: false, usage_limit: 5 });
+    });
+  });
+
   it('remove: vô hiệu hoá, không xoá', async () => {
     repo.findOne.mockResolvedValue(code());
     await expect(service.remove('d1')).resolves.toEqual({
