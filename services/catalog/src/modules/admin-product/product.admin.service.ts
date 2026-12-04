@@ -147,6 +147,23 @@ export class AdminProductService {
     return rows.map((r) => r.brand);
   }
 
+  // GET /api/admin/products/:id — be/ không có (sổ B45, NT.CATALOG v1.9 route 34).
+  // Cùng câu đọc và shape với ProductService.findOne (route 3) nhưng không lọc is_active:
+  // admin cần tải ảnh, thông số, tag của sản phẩm ngừng bán để sửa.
+  async findOne(id: string) {
+    const product = await this.productRepo.findOne({
+      where: { id },
+      relations: { category: true, images: true, specs: true, tags: true },
+    });
+    if (!product) throw productNotFound();
+
+    const reviewCount = await this.reviewRepo.count({
+      where: { product_id: id },
+    });
+
+    return { ...product, review_count: reviewCount };
+  }
+
   // POST /api/admin/products
   async create(dto: CreateProductDto) {
     const product = this.productRepo.create({
