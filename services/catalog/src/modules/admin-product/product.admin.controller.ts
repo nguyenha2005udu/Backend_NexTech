@@ -49,6 +49,13 @@ export class AdminProductController {
     return this.adminProductService.findAllBrands();
   }
 
+  // GET /api/admin/products/:id — chi tiết cả sản phẩm ngừng bán (B45, route 34).
+  // Phải đứng sau 'brands' (Nest đăng ký route theo thứ tự khai báo).
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.adminProductService.findOne(id);
+  }
+
   @Post()
   create(@Body() dto: CreateProductDto) {
     return this.adminProductService.create(dto);

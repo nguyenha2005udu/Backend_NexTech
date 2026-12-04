@@ -73,7 +73,8 @@ export class OrderService {
   async findOneMine(userId: string, id: string) {
     const order = await this.orderRepo.findOne({
       where: { id, user_id: userId },
-      relations: { items: true },
+      // payment một-một, nối cùng câu với đơn: không thêm truy vấn (B46)
+      relations: { items: true, payment: true },
     });
     if (!order) throw orderNotFound();
 
@@ -111,6 +112,17 @@ export class OrderService {
           }
         : {}),
       payment_expires_at: paymentExpiresAt(order),
+      // B46 (NT.ORDER v1.10): be/ không trả. Rút gọn cho người mua; không trả gateway_response,
+      // transaction_id, trường hoàn tiền (dữ liệu nội bộ của cổng thanh toán). Chưa chọn phương thức → null.
+      payment: order.payment
+        ? {
+            id: order.payment.id,
+            method: order.payment.method,
+            status: order.payment.status,
+            amount: order.payment.amount,
+            paid_at: order.payment.paid_at,
+          }
+        : null,
     };
   }
 }
