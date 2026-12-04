@@ -2,6 +2,7 @@ import { BusinessException } from '@nextech/service-kit';
 import { In, Not, type Repository } from 'typeorm';
 import type { Order } from '../../database/entities/order.entity';
 import type { OrderItem } from '../../database/entities/order-item.entity';
+import type { Payment } from '../../database/entities/payment.entity';
 import { OrderService } from './order.service';
 
 // Giữ shape be/src/users/order/order.service.ts findMine, findOneMine; đọc snapshot trong order_db,
@@ -148,7 +149,7 @@ describe('OrderService', () => {
       await notFound(service.findOneMine('u1', 'o-x'));
       expect(orderRepo.findOne).toHaveBeenCalledWith({
         where: { id: 'o-x', user_id: 'u1' },
-        relations: { items: true },
+        relations: { items: true, payment: true },
       });
     });
 
@@ -184,8 +185,43 @@ describe('OrderService', () => {
         },
         created_at: CREATED,
         payment_expires_at: EXPIRES,
+        // B46 (NT.ORDER v1.10): chưa chọn phương thức thanh toán → chưa có giao dịch
+        payment: null,
       });
       expect(res).not.toHaveProperty('failure');
+    });
+
+    it('có giao dịch → payment { id, method, status, amount, paid_at }; không lộ dữ liệu cổng thanh toán (B46)', async () => {
+      const PAID = new Date('2026-11-20T01:05:00Z');
+      orderRepo.findOne.mockResolvedValue(
+        order({
+          status: 'paid',
+          payment: {
+            id: 'pay1',
+            order_id: 'o1',
+            method: 'payos',
+            status: 'success',
+            amount: '230000',
+            currency: 'VND',
+            paid_at: PAID,
+            transaction_id: 'FT123',
+            previous_transaction_ids: [],
+            gateway_response: { code: '00' },
+            refunded_amount: null,
+            needs_refund: false,
+          } as unknown as Payment,
+        }),
+      );
+
+      const res = await service.findOneMine('u1', 'o1');
+
+      expect(res.payment).toEqual({
+        id: 'pay1',
+        method: 'payos',
+        status: 'success',
+        amount: '230000',
+        paid_at: PAID,
+      });
     });
 
     it('pending đã chọn COD (cột NULL) → payment_expires_at: null (BR-19)', async () => {

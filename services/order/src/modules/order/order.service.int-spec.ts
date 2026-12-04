@@ -136,6 +136,43 @@ describe('OrderService (Postgres thật)', () => {
     expect(n).toBeLessThanOrEqual(3);
   });
 
+  it('GET /api/orders/:id có giao dịch → payment rút gọn; chưa có → null; vẫn ≤ 3 truy vấn (B46)', async () => {
+    const me = randomUUID();
+    const withPay = await seedOrder(db.ds, {
+      user_id: me,
+      status: 'paid',
+      lines: [{ product_name: 'Sạc' }],
+    });
+    const paidAt = new Date('2026-11-20T01:05:00Z');
+    await db.ds.query(
+      `INSERT INTO payments (order_id, method, amount, status, paid_at, transaction_id, gateway_response)
+       VALUES ($1, 'cod', 230000, 'success', $2, 'FT-1', '{"x":1}')`,
+      [withPay, paidAt],
+    );
+    const noPay = await seedOrder(db.ds, { user_id: me, status: 'pending' });
+
+    const q = countQueries();
+    const res = await service.findOneMine(me, withPay);
+    const n = q.count;
+    q.restore();
+
+    const [{ id: paymentId }] = await db.ds.query<Array<{ id: string }>>(
+      'SELECT id FROM payments WHERE order_id = $1',
+      [withPay],
+    );
+    expect(res.payment).toEqual({
+      id: paymentId,
+      method: 'cod',
+      status: 'success',
+      amount: '230000',
+      paid_at: paidAt,
+    });
+    expect(n).toBeLessThanOrEqual(3);
+    await expect(service.findOneMine(me, noPay)).resolves.toMatchObject({
+      payment: null,
+    });
+  });
+
   it('đơn người khác → 404 NT-ORD-1006', async () => {
     const id = await seedOrder(db.ds, {
       user_id: randomUUID(),
