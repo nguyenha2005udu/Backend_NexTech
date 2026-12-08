@@ -17,6 +17,7 @@ describe('UsersInternalController', () => {
   const svc = {
     getUser: jest.fn().mockResolvedValue({ id: uuid(1) }),
     getAddress: jest.fn().mockResolvedValue({ id: uuid(2) }),
+    getProfile: jest.fn().mockResolvedValue({ user_segment: 'freshman' }),
     getUsers: jest.fn().mockResolvedValue({ items: [] }),
     countUsers: jest.fn().mockResolvedValue({ total_users: 2 }),
   };
@@ -46,6 +47,7 @@ describe('UsersInternalController', () => {
   it.each([
     ['GET', `/internal/users/${uuid(1)}`],
     ['GET', `/internal/users/${uuid(1)}/addresses/${uuid(2)}`],
+    ['GET', `/internal/users/${uuid(1)}/profile`],
     ['POST', '/internal/users/batch'],
     ['GET', '/internal/stats/users'],
   ])('%s %s không có X-Internal-Token → 401', async (method, path) => {
@@ -80,6 +82,15 @@ describe('UsersInternalController', () => {
       .set('X-Internal-Token', TOKEN);
     expect(res.status).toBe(200);
     expect(svc.getAddress).toHaveBeenCalledWith(uuid(1), uuid(2));
+  });
+
+  it('GET /internal/users/:id/profile có token → 200', async () => {
+    const res = await request(app.getHttpServer() as Server)
+      .get(`/internal/users/${uuid(1)}/profile`)
+      .set('X-Internal-Token', TOKEN);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ user_segment: 'freshman' });
+    expect(svc.getProfile).toHaveBeenCalledWith(uuid(1));
   });
 
   it('batch 100 id → 200', async () => {

@@ -32,6 +32,11 @@ export class UsersInternalController {
     return this.users.getAddress(userId, addressId);
   }
 
+  @Get('users/:id/profile')
+  getProfile(@Param('id', ParseUUIDPipe) id: string) {
+    return this.users.getProfile(id);
+  }
+
   // Chỉ đọc: bên gọi được retry dù là POST
   @Post('users/batch')
   @HttpCode(200)
