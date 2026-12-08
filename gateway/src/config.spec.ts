@@ -31,6 +31,7 @@ describe('loadConfig', () => {
       rateLimitPerMin: 600,
       rateLimitAuthPerMin: 30,
       rateLimitAiPerMin: 20,
+      trustProxyHops: 0,
     });
     expect(c.serviceUrls.order).toBe('http://order-service:3004');
     expect(c.serviceUrls.assistant).toBe('http://assistant-service:3007');
@@ -43,10 +44,12 @@ describe('loadConfig', () => {
       CORS_ORIGINS: 'http://a.local, http://b.local',
       COOKIE_SECURE: 'true',
       RATE_LIMIT_PER_MIN: '0',
+      TRUST_PROXY_HOPS: '1',
     });
     expect(c.port).toBe(9000);
     expect(c.corsOrigins).toEqual(['http://a.local', 'http://b.local']);
     expect(c.cookieSecure).toBe(true);
     expect(c.rateLimitPerMin).toBe(0);
+    expect(c.trustProxyHops).toBe(1);
   });
 });

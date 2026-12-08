@@ -30,6 +30,9 @@ export function createApp(config: GatewayConfig): Express {
   const app = express();
   const limits = createRateLimits(config);
   app.disable('x-powered-by');
+  // Rate limit đếm theo req.ip. Sau web/Cloudflare Tunnel phải đặt 1, nếu không mọi khách chung một IP.
+  // Gateway mở thẳng ra ngoài thì giữ 0: client tự đặt X-Forwarded-For sẽ né được giới hạn.
+  app.set('trust proxy', config.trustProxyHops);
   app.use(requestId);
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(cookieParser()); // chỉ đọc cookie, không đụng body
