@@ -277,6 +277,7 @@ describe('ConversationService (Postgres thật)', () => {
       const arg = chat.chat.mock.calls[0][0];
       const history = arg.history ?? [];
       expect(arg.message).toBe('mới');
+      expect(chat.chat.mock.calls[0][1]).toBe(user); // để gợi ý theo nhóm khách
       expect(history).toHaveLength(20);
       expect(history[0]).toEqual({ role: 'model', text: 'tin 5' });
       expect(history[19]).toEqual({ role: 'user', text: 'tin 24' });

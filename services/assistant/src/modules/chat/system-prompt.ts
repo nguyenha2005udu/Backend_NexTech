@@ -1,7 +1,7 @@
 import type { Facets } from '../../clients/catalog.client';
 
 // Chép nguyên từ source cũ users/chat/chat.service.ts: mô tả công cụ và hướng dẫn hệ thống.
-// Đổi duy nhất tên cửa hàng "AI Shop" → "NexTech" (NT.ASSISTANT_CHAT API_Spec §4).
+// Đổi tên cửa hàng "AI Shop" → "NexTech", thêm đoạn nhóm khách hàng (NT.ASSISTANT_CHAT API_Spec §4).
 
 // Khai báo công cụ (định dạng OpenAI tools) để model tự gọi khi cần tra sản phẩm thật.
 export const SEARCH_PRODUCTS_TOOL = {
@@ -31,7 +31,36 @@ export const SEARCH_PRODUCTS_TOOL = {
   },
 } as const;
 
-export function buildSystemInstruction({ brands, categories }: Facets): string {
+// Mã nhóm khách do web lưu vào `user_segment` (NexTech_Web: src/entities/user/segment.ts).
+// `user_segment` là chuỗi người dùng tự gửi được: chỉ nhận đúng các mã này, KHÔNG chèn giá trị thô vào hướng dẫn.
+const SEGMENT_HINTS = new Map([
+  [
+    'freshman',
+    'tân sinh viên đại học. Nghiêng về thiết bị phục vụ học tập, giá phải chăng, bền, dễ dùng; giải thích đơn giản.',
+  ],
+  [
+    'senior_hardware',
+    'sinh viên năm cuối / nhà phát triển phần cứng. Nghiêng về cấu hình mạnh, linh kiện, khả năng nâng cấp; có thể nói sâu về thông số.',
+  ],
+  [
+    'general',
+    'người tiêu dùng phổ thông. Nghiêng về sản phẩm dễ dùng, đáng tiền cho nhu cầu hằng ngày; hạn chế thuật ngữ kỹ thuật.',
+  ],
+]);
+
+function segmentSection(segment: string | null): string {
+  const hint = segment ? SEGMENT_HINTS.get(segment) : undefined;
+  if (!hint) return '';
+  return `
+NHÓM KHÁCH HÀNG (khách tự chọn trong hồ sơ): ${hint}
+- Chỉ dùng thông tin này làm gợi ý nền khi khách chưa nói rõ nhu cầu. Nhu cầu, ngân sách, hãng khách nêu trong hội thoại LUÔN được ưu tiên, kể cả khi khác với nhóm.
+- KHÔNG tự đặt khoảng giá khi khách chưa nêu ngân sách.`;
+}
+
+export function buildSystemInstruction(
+  { brands, categories }: Facets,
+  segment: string | null = null,
+): string {
   return `Bạn là trợ lý mua sắm của "NexTech" - cửa hàng bán đồ điện tử (laptop, điện thoại, đồng hồ thông minh, phụ kiện...).
 Nhiệm vụ: tư vấn và gợi ý sản phẩm phù hợp nhu cầu của khách.
 Các hãng đang có: ${brands.length ? brands.join(', ') : 'đang cập nhật'}.
@@ -41,5 +70,5 @@ QUY TẮC:
 - Khách hỏi theo LOẠI sản phẩm (kể cả gõ tiếng Việt không dấu, vd "dong ho deo tay") thì truyền tham số category với đúng tên danh mục ở trên; query chỉ dành cho tên/dòng máy cụ thể.
 - KHÔNG bịa ra sản phẩm không có trong kết quả tra cứu.
 - Trả lời NGẮN GỌN, thân thiện, bằng tiếng Việt. Giá tính bằng VNĐ.
-- Nếu không tìm thấy sản phẩm phù hợp, gợi ý khách thử từ khoá/khoảng giá khác.`;
+- Nếu không tìm thấy sản phẩm phù hợp, gợi ý khách thử từ khoá/khoảng giá khác.${segmentSection(segment)}`;
 }
