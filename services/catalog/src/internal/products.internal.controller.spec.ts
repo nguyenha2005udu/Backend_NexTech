@@ -64,26 +64,41 @@ describe('ProductsInternalController (search, facets)', () => {
     expect(res.body).toEqual({
       items: [{ id: 'p1', name: 'Tai nghe A', price: '900000' }],
     });
-    expect(productService.findAll).toHaveBeenCalledWith({
-      search: 'tai nghe',
-      categoryId: CAT,
-      brand: 'Sony',
-      minPrice: 0,
-      maxPrice: 1000000,
-      page: 1,
-      limit: 6,
-    });
+    expect(productService.findAll).toHaveBeenCalledWith(
+      {
+        search: 'tai nghe',
+        categoryId: CAT,
+        brand: 'Sony',
+        minPrice: 0,
+        maxPrice: 1000000,
+        page: 1,
+        limit: 6,
+      },
+      [],
+    );
+  });
+
+  it('search: preferTags tách dấu phẩy, bỏ phần rỗng, đổi chữ thường', async () => {
+    await get('/internal/products/search')
+      .query({ preferTags: 'Sinh viên, học tập,,' })
+      .expect(200);
+    expect(productService.findAll).toHaveBeenCalledWith(expect.anything(), [
+      'sinh viên',
+      'học tập',
+    ]);
   });
 
   it('search: limit lớn hơn 6 bị chặn còn 6, nhỏ hơn thì giữ', async () => {
     await get('/internal/products/search?limit=50').expect(200);
     expect(productService.findAll).toHaveBeenLastCalledWith(
       expect.objectContaining({ limit: 6 }),
+      [],
     );
 
     await get('/internal/products/search?limit=2').expect(200);
     expect(productService.findAll).toHaveBeenLastCalledWith(
       expect.objectContaining({ limit: 2 }),
+      [],
     );
   });
 
