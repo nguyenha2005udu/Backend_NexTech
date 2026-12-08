@@ -17,6 +17,10 @@ export {
 export { BusinessException } from './errors/business.exception';
 export { AllExceptionsFilter } from './errors/all-exceptions.filter';
 export { codeForStatus, GEN_ERROR } from './errors/codes';
+export {
+  RequestLoggingInterceptor,
+  RESPONSE_TIME_HEADER,
+} from './logging/request-logging.interceptor';
 
 export {
   RequestContextMiddleware,

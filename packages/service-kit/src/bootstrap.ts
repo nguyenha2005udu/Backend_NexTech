@@ -8,6 +8,7 @@ import { IEntryNestModule, NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { requestContextMiddleware } from './context/request-context';
 import { AllExceptionsFilter } from './errors/all-exceptions.filter';
+import { RequestLoggingInterceptor } from './logging/request-logging.interceptor';
 
 export interface BootstrapOptions {
   name: string;
@@ -32,6 +33,8 @@ export async function bootstrapService(
     }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
+  // Log + X-Response-Time cho mọi request (trừ /health) — một chỗ cho cả 6 service
+  app.useGlobalInterceptors(new RequestLoggingInterceptor());
   // /health và /internal/* không qua prefix /api
   app.setGlobalPrefix('api', {
     exclude: [
