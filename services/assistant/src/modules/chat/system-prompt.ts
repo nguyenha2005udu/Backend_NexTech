@@ -26,6 +26,12 @@ export const SEARCH_PRODUCTS_TOOL = {
         brand: { type: 'string', description: 'Hãng, ví dụ: "Dell", "Asus"' },
         minPrice: { type: 'number', description: 'Giá tối thiểu (VNĐ)' },
         maxPrice: { type: 'number', description: 'Giá tối đa (VNĐ)' },
+        needs: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Nhu cầu khách NÓI RÕ, để xếp sản phẩm hợp hơn lên trước. Chọn trong: "sinh viên", "học tập", "văn phòng", "gaming", "đồ họa", "hiệu năng", "mỏng nhẹ", "pin trâu", "màn lớn", "giải trí", "camera đẹp", "chống ồn", "thể thao", "giá rẻ", "giá tốt", "cao cấp". Khách chưa nói nhu cầu thì bỏ trống.',
+        },
       },
     },
   },
@@ -47,6 +53,22 @@ const SEGMENT_HINTS = new Map([
     'người tiêu dùng phổ thông. Nghiêng về sản phẩm dễ dùng, đáng tiền cho nhu cầu hằng ngày; hạn chế thuật ngữ kỹ thuật.',
   ],
 ]);
+
+// Thẻ sản phẩm hợp từng nhóm, cùng bộ với trang chủ web (NexTech_Web: USER_SEGMENT_TAGS).
+// Dùng để xếp hạng kết quả khi khách chưa nói rõ nhu cầu.
+const SEGMENT_TAGS = new Map([
+  ['freshman', ['sinh viên', 'học tập', 'giá rẻ']],
+  ['senior_hardware', ['hiệu năng', 'rtx', 'đồ họa']],
+  ['general', ['giá tốt', 'giải trí', 'phổ thông']],
+]);
+
+export const segmentTags = (segment: string | null): string[] =>
+  (segment && SEGMENT_TAGS.get(segment)) || [];
+
+// Gửi kèm ở lượt cuối, khi không còn công cụ. Thiếu câu này model vẫn muốn tra tiếp và in lời gọi công cụ ra chữ.
+export const FINAL_ANSWER_INSTRUCTION =
+  '[Hệ thống] Đã hết lượt tra cứu. Hãy trả lời khách ngay bằng tiếng Việt, chỉ dựa trên kết quả đã tra ở trên. ' +
+  'Không gọi công cụ, không viết thẻ hay mã. Không có sản phẩm phù hợp thì nói thật và gợi ý khách đổi hãng hoặc khoảng giá.';
 
 function segmentSection(segment: string | null): string {
   const hint = segment ? SEGMENT_HINTS.get(segment) : undefined;

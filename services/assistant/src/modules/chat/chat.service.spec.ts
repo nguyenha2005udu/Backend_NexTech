@@ -12,8 +12,11 @@ import { FptAiClient } from '../../clients/fpt-ai.client';
 import { IdentityClient } from '../../clients/identity.client';
 import { CatalogContextCache } from './catalog-context.cache';
 import type { ChatMessageDto } from './chat.dto';
-import { ChatService } from './chat.service';
-import { SEARCH_PRODUCTS_TOOL } from './system-prompt';
+import { ChatService, PRODUCTS_FALLBACK_REPLY } from './chat.service';
+import {
+  FINAL_ANSWER_INSTRUCTION,
+  SEARCH_PRODUCTS_TOOL,
+} from './system-prompt';
 
 // NT.ASSISTANT_CHAT Component_Class_Design §7: HTTP server giả cho FPT (đi qua ResilientHttpClient
 // chế độ external thật), mock CatalogClient.
@@ -220,6 +223,51 @@ describe('ChatService', () => {
     expect(captured).toHaveLength(4);
     expect(captured.slice(0, 3).every((c) => c.body.tools)).toBe(true);
     expect(captured[3].body.tools).toBeUndefined();
+    // Chỉ lượt cuối có câu nhắc trả lời bằng chữ
+    expect(captured[3].body.messages.at(-1)).toEqual({
+      role: 'user',
+      content: FINAL_ANSWER_INSTRUCTION,
+    });
+    expect(JSON.stringify(captured[2].body)).not.toContain('Đã hết lượt');
+  });
+
+  // Hai câu trả lời thật trên production 08-12-2026, hỏi "laptop làm đồ họa nặng, từ 40 đến 60 triệu"
+  const LEAKED = [
+    '<<｜place▁holder▁no▁572｜> calls>\n<<｜place▁holder▁no▁572｜> invoke name="search_products">\n<<｜place▁holder▁no▁573｜>category" string="true">Laptop</brand>\n<parameter name="brand">HP</parameter>\n</search_products>',
+    '<<｜place▁holder▁no▁571｜>>\n<search_products>\n<category>Laptop</category>\n<maxPrice>40000000</maxPrice>\n</search_products>\n</invoke>\n</function_call>',
+  ];
+
+  it.each(LEAKED)(
+    'AI in lời gọi công cụ ra chữ, đã có sản phẩm: trả câu thay thế, không lộ mã (%#)',
+    async (leaked) => {
+      queue = [
+        toolCall('{"query":"a"}'),
+        toolCall('{"query":"b"}'),
+        toolCall('{"query":"c"}'),
+        text(leaked),
+      ];
+      const res = await makeService().chat({ message: 'laptop đồ họa' });
+      expect(res).toEqual({
+        reply: PRODUCTS_FALLBACK_REPLY,
+        products: [PRODUCT],
+      });
+    },
+  );
+
+  it('AI in lời gọi công cụ ra chữ, chưa có sản phẩm nào: 503 NT-AST-1004', async () => {
+    queue = [text(LEAKED[0])];
+    await expectError(
+      makeService().chat({ message: 'laptop' }),
+      503,
+      'NT-AST-1004',
+    );
+  });
+
+  it('lượt tra sau không ra sản phẩm: giữ sản phẩm của lượt trước', async () => {
+    catalog.search.mockResolvedValueOnce([PRODUCT]).mockResolvedValueOnce([]);
+    queue = [toolCall('{"query":"a"}'), toolCall('{"brand":"HP"}'), text('ok')];
+    const res = await makeService().chat({ message: 'tai nghe' });
+    expect(res.products).toEqual([PRODUCT]);
   });
 
   it('arguments sai JSON hoặc công cụ lạ: AI nhận error, câu vẫn trả lời được', async () => {
@@ -389,6 +437,36 @@ describe('ChatService', () => {
         expect(systemPrompt()).toContain('LUÔN được ưu tiên');
       },
     );
+
+    const preferTags = () =>
+      (catalog.search.mock.calls[0] as [{ preferTags?: string }])[0].preferTags;
+
+    it.each([
+      ['freshman', 'sinh viên,học tập,giá rẻ'],
+      ['senior_hardware', 'hiệu năng,rtx,đồ họa'],
+      ['general', 'giá tốt,giải trí,phổ thông'],
+    ])(
+      '%s: khách chưa nói nhu cầu thì xếp sản phẩm theo thẻ của nhóm',
+      async (segment, tags) => {
+        identityHttp.request.mockResolvedValue({ user_segment: segment });
+        queue = [toolCall('{"category":"Tai nghe"}'), text('ok')];
+        await makeService().chat({ message: 'tư vấn tai nghe' }, 'u1');
+        expect(preferTags()).toBe(tags);
+      },
+    );
+
+    it('khách nói rõ nhu cầu: dùng nhu cầu đó thay cho thẻ của nhóm', async () => {
+      identityHttp.request.mockResolvedValue({ user_segment: 'general' });
+      queue = [toolCall('{"needs":["đồ họa"," ",5,"hiệu năng"]}'), text('ok')];
+      await makeService().chat({ message: 'laptop đồ họa nặng' }, 'u1');
+      expect(preferTags()).toBe('đồ họa,hiệu năng');
+    });
+
+    it('khách chưa đăng nhập, chưa nói nhu cầu: không xếp theo thẻ', async () => {
+      queue = [toolCall('{"category":"Tai nghe"}'), text('ok')];
+      await makeService().chat({ message: 'tư vấn tai nghe' });
+      expect(preferTags()).toBeUndefined();
+    });
 
     it('khách chưa đăng nhập: không gọi identity, không có đoạn nhóm', async () => {
       await makeService().chat({ message: 'tư vấn' });

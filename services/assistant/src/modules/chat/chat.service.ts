@@ -21,12 +21,24 @@ import {
 } from '../../errors';
 import { CatalogContextCache } from './catalog-context.cache';
 import type { ChatDto } from './chat.dto';
-import { buildSystemInstruction } from './system-prompt';
+import {
+  buildSystemInstruction,
+  FINAL_ANSWER_INSTRUCTION,
+  segmentTags,
+} from './system-prompt';
 
 /** Tối đa 3 lượt công cụ, tức tối đa 4 lần gọi AI (NT.ASSISTANT_CHAT Processing_Flow §1) */
 export const MAX_TOOL_ROUNDS = 3;
 /** Số phần tử lịch sử gửi cho AI (API_Spec §2) */
 export const HISTORY_LIMIT = 20;
+
+/** Dùng khi AI chỉ in ra lời gọi công cụ nhưng đã tra được sản phẩm thật */
+export const PRODUCTS_FALLBACK_REPLY =
+  'Mình tìm được vài sản phẩm gần với nhu cầu của bạn, bạn xem bên dưới nhé. Bạn cho mình biết thêm hãng hoặc mục đích sử dụng để mình tư vấn kỹ hơn.';
+
+// DeepSeek đôi khi viết lời gọi công cụ vào content: token "<｜…｜>", <invoke …>, <search_products>…
+const TOOL_MARKUP =
+  /search_products|<｜|<\/?(?:invoke|function_calls?|tool_calls?)\b/i;
 
 export interface ChatResult {
   reply: string;
@@ -69,6 +81,7 @@ export class ChatService {
       userId ? this.identity.getUserSegment(userId) : null, // lỗi: null, vẫn trả lời
     ]);
     const messages = buildMessages(facets, dto, segment);
+    const defaultTags = segmentTags(segment);
     let products: ProductItem[] = [];
 
     let completion = await this.ai.complete(messages, true, deadline);
@@ -84,8 +97,14 @@ export class ChatService {
         tool_calls: calls,
       });
       for (const call of calls) {
-        const result = await this.runTool(call, facets.categories, deadline);
-        if (result.products) products = result.products;
+        const result = await this.runTool(
+          call,
+          facets.categories,
+          defaultTags,
+          deadline,
+        );
+        // Lượt sau không ra gì thì giữ sản phẩm lượt trước: câu trả lời dựa trên mọi lượt đã tra
+        if (result.products?.length) products = result.products;
         messages.push({
           role: 'tool',
           tool_call_id: call.id,
@@ -93,6 +112,9 @@ export class ChatService {
         });
       }
       // Lượt cuối không cho gọi công cụ nữa, buộc AI trả lời bằng chữ
+      if (round === MAX_TOOL_ROUNDS) {
+        messages.push({ role: 'user', content: FINAL_ANSWER_INSTRUCTION });
+      }
       completion = await this.ai.complete(
         messages,
         round < MAX_TOOL_ROUNDS,
@@ -105,12 +127,18 @@ export class ChatService {
       this.logger.error('FPT AI trả nội dung rỗng');
       throw aiUnavailable();
     }
+    if (TOOL_MARKUP.test(reply)) {
+      this.logger.warn('FPT AI in lời gọi công cụ vào câu trả lời, đã chặn');
+      if (!products.length) throw aiUnavailable();
+      return { reply: PRODUCTS_FALLBACK_REPLY, products };
+    }
     return { reply, products };
   }
 
   private async runTool(
     call: AiToolCall,
     categories: Facets['categories'],
+    defaultTags: string[],
     deadline: number,
   ): Promise<ToolResult> {
     if (call.function?.name !== 'search_products') {
@@ -122,7 +150,7 @@ export class ChatService {
 
     try {
       const found = await this.catalog.search(
-        toSearchParams(args, categories),
+        toSearchParams(args, categories, defaultTags),
         {
           deadline,
         },
@@ -171,6 +199,7 @@ interface ToolArgs {
   brand?: unknown;
   minPrice?: unknown;
   maxPrice?: unknown;
+  needs?: unknown;
 }
 
 function parseArgs(raw: string | undefined): ToolArgs | null {
@@ -190,13 +219,23 @@ const num = (v: unknown) => {
   const n = typeof v === 'string' && v.trim() ? Number(v) : v;
   return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
 };
+/** Tối đa 5 thẻ ngắn, để không vượt giới hạn độ dài của catalog */
+const tagList = (v: unknown) =>
+  (Array.isArray(v) ? v : [v])
+    .flatMap((t) => str(t) ?? [])
+    .filter((t) => t.length <= 50)
+    .slice(0, 5);
 
 // Model truyền TÊN danh mục — đổi sang id. Tên không khớp danh mục nào thì bỏ bộ lọc (như source cũ).
 function toSearchParams(
   args: ToolArgs,
   categories: Facets['categories'],
+  defaultTags: string[],
 ): SearchParams {
   const category = str(args.category)?.toLowerCase();
+  // Nhu cầu khách nói rõ thay cho thẻ của nhóm khách
+  const needs = tagList(args.needs);
+  const tags = needs.length ? needs : defaultTags;
   return {
     search: str(args.query),
     categoryId: category
@@ -205,5 +244,6 @@ function toSearchParams(
     brand: str(args.brand),
     minPrice: num(args.minPrice),
     maxPrice: num(args.maxPrice),
+    preferTags: tags.length ? tags.join(',') : undefined,
   };
 }
