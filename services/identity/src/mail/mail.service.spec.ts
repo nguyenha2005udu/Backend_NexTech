@@ -75,7 +75,7 @@ describe('MailService', () => {
     await create({}).sendOtp('a@b.c', '123456');
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
-        from: '"ShopAI" <u@x>',
+        from: '"NexTech" <u@x>',
         to: 'a@b.c',
         subject: 'Mã xác thực tài khoản',
         html: expect.stringContaining('123456') as string,
@@ -98,7 +98,7 @@ describe('MailService', () => {
       await create(brevoMail).sendOtp('a@b.c', '123456');
       expect(createTransport).not.toHaveBeenCalled();
       expect(brevo.send).toHaveBeenCalledWith({
-        senderName: 'ShopAI',
+        senderName: 'NexTech',
         senderEmail: 'sender@nextech.local',
         to: 'a@b.c',
         subject: 'Mã xác thực tài khoản',
