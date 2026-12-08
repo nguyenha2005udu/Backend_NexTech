@@ -1,6 +1,7 @@
 import { BusinessException } from '@nextech/service-kit';
 import { In, type Repository } from 'typeorm';
 import { Address } from '../database/entities/address.entity';
+import { UserProfile } from '../database/entities/user-profile.entity';
 import { User } from '../database/entities/user.entity';
 import { UsersInternalService } from './users.internal.service';
 
@@ -13,6 +14,7 @@ async function errorOf(p: Promise<unknown>) {
 describe('UsersInternalService', () => {
   let users: { findOne: jest.Mock; find: jest.Mock; count: jest.Mock };
   let addresses: { findOne: jest.Mock };
+  let profiles: { findOne: jest.Mock };
   let service: UsersInternalService;
 
   beforeEach(() => {
@@ -22,9 +24,11 @@ describe('UsersInternalService', () => {
       count: jest.fn().mockResolvedValue(0),
     };
     addresses = { findOne: jest.fn().mockResolvedValue(null) };
+    profiles = { findOne: jest.fn().mockResolvedValue(null) };
     service = new UsersInternalService(
       users as unknown as Repository<User>,
       addresses as unknown as Repository<Address>,
+      profiles as unknown as Repository<UserProfile>,
     );
   });
 
@@ -79,6 +83,27 @@ describe('UsersInternalService', () => {
         select: Record<string, boolean>;
       };
       expect(Object.keys(select).sort()).toEqual(Object.keys(row).sort());
+    });
+  });
+
+  describe('getProfile', () => {
+    it('trả user_segment của đúng người, không kèm trường khác', async () => {
+      profiles.findOne.mockResolvedValue({
+        id: 'p1',
+        user_segment: 'freshman',
+      });
+      await expect(service.getProfile('u1')).resolves.toEqual({
+        user_segment: 'freshman',
+      });
+      expect(profiles.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { user_id: 'u1' } }),
+      );
+    });
+
+    it('chưa có hồ sơ → user_segment null, không 404', async () => {
+      await expect(service.getProfile('u1')).resolves.toEqual({
+        user_segment: null,
+      });
     });
   });
 

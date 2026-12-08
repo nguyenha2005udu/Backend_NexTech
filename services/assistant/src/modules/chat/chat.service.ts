@@ -12,6 +12,7 @@ import {
   type AiMessage,
   type AiToolCall,
 } from '../../clients/fpt-ai.client';
+import { IdentityClient } from '../../clients/identity.client';
 import {
   aiNotConfigured,
   aiTimeout,
@@ -51,18 +52,23 @@ export class ChatService {
     private readonly ai: FptAiClient,
     private readonly catalog: CatalogClient,
     private readonly context: CatalogContextCache,
+    private readonly identity: IdentityClient,
     config: ConfigService,
   ) {
     this.apiKey = config.get<string>('ai.key') ?? '';
     this.budgetMs = config.get<number>('ai.budgetMs') ?? 75000;
   }
 
-  async chat(dto: ChatDto): Promise<ChatResult> {
+  /** userId: người đang đăng nhập, để gợi ý theo nhóm khách trong hồ sơ. Khách: null */
+  async chat(dto: ChatDto, userId: string | null = null): Promise<ChatResult> {
     if (!this.apiKey) throw aiNotConfigured();
 
     const deadline = Date.now() + this.budgetMs;
-    const facets = await this.context.get(); // lỗi: NT-AST-1006, chưa gọi AI
-    const messages = buildMessages(facets, dto);
+    const [facets, segment] = await Promise.all([
+      this.context.get(), // lỗi: NT-AST-1006, chưa gọi AI
+      userId ? this.identity.getUserSegment(userId) : null, // lỗi: null, vẫn trả lời
+    ]);
+    const messages = buildMessages(facets, dto, segment);
     let products: ProductItem[] = [];
 
     let completion = await this.ai.complete(messages, true, deadline);
@@ -134,7 +140,11 @@ export class ChatService {
 }
 
 /** history: bỏ phần tử sai, chỉ lấy HISTORY_LIMIT phần tử cuối, đổi vai `model` → `assistant` */
-export function buildMessages(facets: Facets, dto: ChatDto): AiMessage[] {
+export function buildMessages(
+  facets: Facets,
+  dto: ChatDto,
+  segment: string | null = null,
+): AiMessage[] {
   const history = (Array.isArray(dto.history) ? dto.history : [])
     .filter(
       (h) =>
@@ -149,7 +159,7 @@ export function buildMessages(facets: Facets, dto: ChatDto): AiMessage[] {
       content: h.text,
     }));
   return [
-    { role: 'system', content: buildSystemInstruction(facets) },
+    { role: 'system', content: buildSystemInstruction(facets, segment) },
     ...history,
     { role: 'user', content: dto.message },
   ];

@@ -128,10 +128,10 @@ export class ConversationService {
     const askedAt = new Date();
 
     // Không mở transaction trong lúc gọi AI, vì có thể mất hàng chục giây. AI lỗi: không lưu gì (BR-16)
-    const { reply, products } = await this.chat.chat({
-      message: dto.content,
-      history,
-    });
+    const { reply, products } = await this.chat.chat(
+      { message: dto.content, history },
+      requesterId,
+    );
     const hasProducts = products.length > 0;
 
     return this.dataSource.transaction(async (m) => {

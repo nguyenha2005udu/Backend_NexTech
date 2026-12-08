@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Address } from '../database/entities/address.entity';
+import { UserProfile } from '../database/entities/user-profile.entity';
 import { User } from '../database/entities/user.entity';
 import { addressNotFound } from '../modules/address/address.service';
 import { userNotFound } from '../modules/profile/profile.service';
@@ -14,6 +15,8 @@ export class UsersInternalService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Address) private readonly addresses: Repository<Address>,
+    @InjectRepository(UserProfile)
+    private readonly profiles: Repository<UserProfile>,
   ) {}
 
   // GET /internal/users/:id — bên gọi: order, catalog, notification
@@ -48,6 +51,15 @@ export class UsersInternalService {
     });
     if (!address) throw addressNotFound();
     return address;
+  }
+
+  // GET /internal/users/:id/profile — bên gọi: assistant (gợi ý theo nhóm khách). Chưa chọn nhóm thì null, không 404.
+  async getProfile(userId: string) {
+    const profile = await this.profiles.findOne({
+      where: { user_id: userId },
+      select: { id: true, user_segment: true },
+    });
+    return { user_segment: profile?.user_segment ?? null };
   }
 
   // POST /internal/users/batch — bên gọi: assistant. Tối đa 100 id (DTO chặn), id không có thì bỏ qua.
