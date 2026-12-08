@@ -30,15 +30,21 @@ export class ProductsInternalController {
   // item cùng shape GET /api/products vì app đọc lại trong metadata.products.
   @Get('search')
   async search(@Query() q: SearchProductsInternalDto) {
-    const { items } = await this.productService.findAll({
-      search: q.search,
-      categoryId: q.categoryId,
-      brand: q.brand,
-      minPrice: q.minPrice,
-      maxPrice: q.maxPrice,
-      page: 1,
-      limit: Math.min(q.limit ?? SEARCH_MAX_LIMIT, SEARCH_MAX_LIMIT),
-    });
+    const { items } = await this.productService.findAll(
+      {
+        search: q.search,
+        categoryId: q.categoryId,
+        brand: q.brand,
+        minPrice: q.minPrice,
+        maxPrice: q.maxPrice,
+        page: 1,
+        limit: Math.min(q.limit ?? SEARCH_MAX_LIMIT, SEARCH_MAX_LIMIT),
+      },
+      (q.preferTags ?? '')
+        .split(',')
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean),
+    );
     return { items };
   }
 

@@ -51,6 +51,12 @@ export class SearchProductsInternalDto {
   @Min(0)
   maxPrice?: number;
 
+  /** Thẻ ưu tiên, cách nhau dấu phẩy: sản phẩm khớp nhiều thẻ đứng trước, không lọc bớt (T8.5) */
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  preferTags?: string;
+
   /** Lớn hơn 6 thì chặn còn 6 (không báo lỗi) */
   @IsOptional()
   @Type(() => Number)

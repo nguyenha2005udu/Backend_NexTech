@@ -6,6 +6,7 @@ import { Product } from '../../database/entities/product.entity';
 import { ProductReview } from '../../database/entities/product-review.entity';
 import { ProductSpec } from '../../database/entities/product-spec.entity';
 import { Category } from '../../database/entities/category.entity';
+import { Tag } from '../../database/entities/tag.entity';
 import { countQueries, createTestDb, TestDb } from '../../test-helpers';
 import { ProductService } from './product.service';
 
@@ -225,6 +226,43 @@ describe('ProductService.findAll tìm, lọc + findSpecFacets (Postgres thật)'
     expect(names(await service.findAll({ ram: '16', cpu: 'Apple' }))).toEqual(
       [],
     );
+  });
+
+  it('preferTags: khớp nhiều thẻ đứng trước, cắt trang sau khi xếp, không mất sản phẩm không có thẻ (T8.5)', async () => {
+    const tag = (name: string) =>
+      db.ds.getRepository(Tag).save({ name } as Tag);
+    const student = await tag('Sinh viên');
+    const cheap = await tag('giá rẻ');
+    const office = await tag('văn phòng');
+    const products = db.ds.getRepository(Product);
+    const attach = async (name: string, tags: Tag[]) => {
+      const p = await products.findOneByOrFail({ name });
+      await products.save({ ...p, tags });
+    };
+    // Laptop D mới nhất nhưng không có thẻ ưu tiên
+    await attach('Laptop A', [student, cheap]);
+    await attach('Laptop B', [student, office]);
+    await attach('Laptop D', [office]);
+
+    const order = async (limit: number) =>
+      (
+        await service.findAll({ search: 'laptop', page: 1, limit }, [
+          'sinh viên',
+          'giá rẻ',
+        ])
+      ).items.map((i) => i.name);
+    expect(await order(6)).toEqual([
+      'Laptop A',
+      'Laptop B',
+      'Laptop D',
+      'Laptop C',
+    ]);
+    expect(await order(2)).toEqual(['Laptop A', 'Laptop B']);
+
+    // Thẻ trả về đủ, không bị cắt theo thẻ ưu tiên
+    const b = (await service.findAll({ search: 'laptop b' }, ['sinh viên']))
+      .items[0];
+    expect([...b.tags].sort()).toEqual(['Sinh viên', 'văn phòng']);
   });
 
   it('search + ram + cpu ≤ 4 truy vấn (non-functional §1, đọc danh sách)', async () => {

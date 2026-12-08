@@ -25,6 +25,8 @@ export interface SearchParams {
   brand?: string;
   minPrice?: number;
   maxPrice?: number;
+  /** Thẻ ưu tiên, cách nhau dấu phẩy: chỉ xếp hạng, không lọc */
+  preferTags?: string;
 }
 
 // Client tới catalog-service (NT.ASSISTANT_CHAT API_Spec §5): timeout 2 giây, retry vì chỉ đọc.

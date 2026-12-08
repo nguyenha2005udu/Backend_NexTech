@@ -42,7 +42,8 @@ export class ProductService {
   ) {}
 
   // ---------- GET /api/products ----------
-  async findAll(query: QueryProductDto) {
+  /** preferTags (chữ thường): sản phẩm có nhiều thẻ này hơn đứng trước khi không chọn `sort`. Chỉ xếp hạng, không lọc. */
+  async findAll(query: QueryProductDto, preferTags: string[] = []) {
     const {
       search,
       categoryId,
@@ -125,7 +126,18 @@ export class ProductService {
         break;
       case 'newest':
       default:
-        qb.orderBy('product.created_at', 'DESC');
+        if (preferTags.length) {
+          qb.addSelect(
+            `(SELECT COUNT(*) FROM product_tag_map m JOIN tags t ON t.id = m.tag_id
+               WHERE m.product_id = product.id AND lower(t.name) IN (:...preferTags))`,
+            'prefer_score',
+          )
+            .setParameter('preferTags', preferTags)
+            .orderBy('prefer_score', 'DESC')
+            .addOrderBy('product.created_at', 'DESC');
+        } else {
+          qb.orderBy('product.created_at', 'DESC');
+        }
     }
 
     qb.skip((page - 1) * limit).take(limit);
