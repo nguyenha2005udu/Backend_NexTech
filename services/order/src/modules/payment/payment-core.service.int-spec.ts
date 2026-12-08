@@ -281,6 +281,18 @@ describe('PaymentCoreService + PaymentLedgerService (Postgres thật)', () => {
       expect(await orderStatus(s.orderId)).toBe('shipped');
     });
 
+    // NT.PAYMENT v2.9 §3 (sổ B47): completed giữ như shipped
+    it('đơn đã completed → giao dịch success, đơn giữ completed, không needs_refund, sổ applied', async () => {
+      const s = await seed({ orderStatus: 'completed' });
+      await deliver(webhook(111));
+      expect(await payment(s.paymentId)).toMatchObject({
+        status: 'success',
+        needs_refund: false,
+      });
+      expect(await orderStatus(s.orderId)).toBe('completed');
+      expect((await ledgerRows())[0].outcome).toBe('applied');
+    });
+
     it('ghi đơn lỗi giữa transaction → rollback: giao dịch vẫn pending, sổ còn received', async () => {
       const s = await seed();
       // Giữ hàm gốc để gọi lại với this của manager trong transaction

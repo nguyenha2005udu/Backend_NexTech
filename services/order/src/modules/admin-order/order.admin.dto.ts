@@ -48,6 +48,7 @@ export class QueryAdminOrderDto {
 
 // PUT /api/admin/orders/:id/status
 export class UpdateOrderStatusDto {
-  @IsIn(['shipped', 'cancelled'])
-  status: 'shipped' | 'cancelled';
+  // completed: xác nhận thay người mua đã nhận hàng (sổ B47, NT.ORDER v1.11)
+  @IsIn(['shipped', 'cancelled', 'completed'])
+  status: 'shipped' | 'cancelled' | 'completed';
 }

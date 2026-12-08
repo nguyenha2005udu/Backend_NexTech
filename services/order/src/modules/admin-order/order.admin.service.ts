@@ -19,13 +19,15 @@ import { PaymentCoreService } from '../payment/payment-core.service';
 import { paymentExpiresAt } from '../order/order.service';
 import { QueryAdminOrderDto, UpdateOrderStatusDto } from './order.admin.dto';
 
-// BR-06, business-spec §5. Admin chỉ đặt shipped, cancelled (DTO chặn giá trị khác).
-// processing, failed, shipped, cancelled là trạng thái admin không đổi được.
+// BR-06, business-spec §5. Admin chỉ đặt shipped, cancelled, completed (DTO chặn giá trị khác).
+// shipped → completed: xác nhận thay người mua (sổ B47, NT.ORDER v1.11).
+// processing, failed, completed, cancelled là trạng thái admin không đổi được.
 const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   processing: [],
   pending: ['shipped', 'cancelled'],
   paid: ['shipped', 'cancelled'],
-  shipped: [],
+  shipped: ['completed'],
+  completed: [],
   cancelled: [],
   failed: [],
 };
@@ -180,23 +182,26 @@ export class AdminOrderService {
         return this.orderCancel.cancel(manager, order, 'admin');
       }
 
-      // Chỉ đọc giao dịch khi giao hàng (NT.ORDER v1.6): be/ đọc mọi lần, huỷ không dùng tới
-      const payment = await manager
-        .getRepository(Payment)
-        .findOne({ where: { order_id: id } });
+      // Chỉ đọc giao dịch khi giao hàng (NT.ORDER v1.6): be/ đọc mọi lần, huỷ không dùng tới.
+      // shipped → completed (B47) cũng không đọc: chỉ đổi trạng thái.
+      if (dto.status === 'shipped') {
+        const payment = await manager
+          .getRepository(Payment)
+          .findOne({ where: { order_id: id } });
 
-      // pending → shipped chỉ đơn COD còn chờ thu tiền; đơn PayOS phải paid trước
-      const isCodDelivery = order.status === 'pending';
-      if (
-        isCodDelivery &&
-        !(payment?.method === 'cod' && payment.status === 'pending')
-      ) {
-        throw invalidTransition(order.status, dto.status);
-      }
-      // Giao COD = thu tiền: giao dịch success cùng transaction với đơn shipped (be/ confirmCodForOrder). Không phát
-      // order.paid vì đơn sang shipped (NT.MESSAGING API_Spec §3)
-      if (isCodDelivery) {
-        await this.paymentCore.confirmCodByOrder(manager, id);
+        // pending → shipped chỉ đơn COD còn chờ thu tiền; đơn PayOS phải paid trước
+        const isCodDelivery = order.status === 'pending';
+        if (
+          isCodDelivery &&
+          !(payment?.method === 'cod' && payment.status === 'pending')
+        ) {
+          throw invalidTransition(order.status, dto.status);
+        }
+        // Giao COD = thu tiền: giao dịch success cùng transaction với đơn shipped (be/ confirmCodForOrder). Không phát
+        // order.paid vì đơn sang shipped (NT.MESSAGING API_Spec §3)
+        if (isCodDelivery) {
+          await this.paymentCore.confirmCodByOrder(manager, id);
+        }
       }
 
       order.status = dto.status;

@@ -6,8 +6,8 @@ import { OrderItem } from '../database/entities/order-item.entity';
 
 // "Người này đã mua sản phẩm này chưa" cho catalog (BR-11) — NT.ORDER API_Spec §2.
 // Thay cho JOIN order_items ↔ orders mà be/ làm thẳng trong users/product/product.service.ts createReview.
-// Đã mua = có dòng đơn thuộc đơn paid hoặc shipped (đơn pending chưa tính).
-const PURCHASED_STATUSES = ['paid', 'shipped'];
+// Đã mua = có dòng đơn thuộc đơn paid, shipped hoặc completed (đơn pending chưa tính; completed: sổ B47).
+const PURCHASED_STATUSES = ['paid', 'shipped', 'completed'];
 
 @Injectable()
 export class PurchasesInternalService {

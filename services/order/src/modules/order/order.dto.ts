@@ -10,6 +10,7 @@ export const ORDER_STATUSES: OrderStatus[] = [
   'pending',
   'paid',
   'shipped',
+  'completed', // sổ B47, NT.ORDER v1.11
   'cancelled',
   'failed',
 ];

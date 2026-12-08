@@ -4,7 +4,7 @@ import { countQueries, createTestDb, seedOrder, TestDb } from '../test-helpers';
 import { PurchasesInternalService } from './purchases.internal.service';
 
 // POSTGRES THẬT. Chạy: docker compose up -d postgres && npm run test:int -w services/order -- purchases
-// BR-11: đã mua = có dòng đơn thuộc đơn paid hoặc shipped. Component_Class_Design §7: pending → false.
+// BR-11: đã mua = có dòng đơn thuộc đơn paid, shipped hoặc completed (B47). Component_Class_Design §7: pending → false.
 
 jest.setTimeout(60_000);
 
@@ -25,6 +25,7 @@ describe('PurchasesInternalService (Postgres thật)', () => {
   it.each([
     ['paid', true],
     ['shipped', true],
+    ['completed', true],
     ['pending', false],
     ['processing', false],
     ['cancelled', false],
