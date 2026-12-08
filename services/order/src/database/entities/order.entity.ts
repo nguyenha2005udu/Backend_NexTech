@@ -12,8 +12,15 @@ import { OrderItem } from './order-item.entity';
 import { Payment } from './payment.entity';
 
 // Bỏ simulated_success của be/ (domain-glossary). processing, failed là trạng thái của saga.
+// completed: người mua đã nhận hàng, chỉ từ shipped (sổ B47, NT.ORDER v1.11). Cột varchar không CHECK, không migration.
 export type OrderStatus =
-  'processing' | 'pending' | 'paid' | 'shipped' | 'cancelled' | 'failed';
+  | 'processing'
+  | 'pending'
+  | 'paid'
+  | 'shipped'
+  | 'completed'
+  | 'cancelled'
+  | 'failed';
 
 // Từ be/src/database/order.entity.ts. Bỏ quan hệ tới User, Address, DiscountCode (service khác),
 // giữ Payment (cùng service). Thêm snapshot người mua, mã, cột saga, hạn giữ hàng theo DDL

@@ -18,7 +18,7 @@ describe('PurchasesInternalService.hasPurchased', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('một truy vấn EXISTS: đúng người, đúng sản phẩm, đơn paid hoặc shipped', async () => {
+  it('một truy vấn EXISTS: đúng người, đúng sản phẩm, đơn paid, shipped hoặc completed (B47)', async () => {
     qb.getExists.mockResolvedValue(true);
 
     await expect(service.hasPurchased('u1', 'p1')).resolves.toEqual({
@@ -31,7 +31,7 @@ describe('PurchasesInternalService.hasPurchased', () => {
       userId: 'u1',
     });
     expect(qb.andWhere).toHaveBeenCalledWith('o.status IN (:...statuses)', {
-      statuses: ['paid', 'shipped'],
+      statuses: ['paid', 'shipped', 'completed'],
     });
     expect(qb.getExists).toHaveBeenCalledTimes(1);
   });

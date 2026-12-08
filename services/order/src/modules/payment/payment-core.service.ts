@@ -152,7 +152,11 @@ export class PaymentCoreService {
       }
 
       const payable = order?.status === 'pending';
-      const kept = order?.status === 'paid' || order?.status === 'shipped';
+      // completed chỉ đến sau shipped: giữ như shipped (sổ B47, NT.PAYMENT v2.9 §3)
+      const kept =
+        order?.status === 'paid' ||
+        order?.status === 'shipped' ||
+        order?.status === 'completed';
       const needsRefund = !payable && !kept;
       const paidAt = new Date();
       await m.update(

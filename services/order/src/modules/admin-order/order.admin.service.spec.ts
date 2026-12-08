@@ -116,7 +116,14 @@ describe('AdminOrderService.updateStatus', () => {
     expect((err as BusinessException).getStatus()).toBe(404);
   });
 
-  it.each<[OrderStatus, 'shipped' | 'cancelled']>([
+  it.each<[OrderStatus, 'shipped' | 'cancelled' | 'completed']>([
+    // completed chỉ từ shipped (sổ B47, NT.ORDER v1.11)
+    ['pending', 'completed'],
+    ['paid', 'completed'],
+    ['completed', 'completed'],
+    ['completed', 'shipped'],
+    ['completed', 'cancelled'],
+    ['cancelled', 'completed'],
     ['processing', 'shipped'],
     ['processing', 'cancelled'],
     ['failed', 'shipped'],
@@ -163,6 +170,20 @@ describe('AdminOrderService.updateStatus', () => {
     expect(orderRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'o1', status: 'shipped' }),
     );
+  });
+
+  it('shipped → completed (B47): đổi trạng thái, không đọc payments, không gọi confirmCod', async () => {
+    givenOrder('shipped');
+
+    await expect(
+      service.updateStatus('o1', { status: 'completed' }),
+    ).resolves.toEqual({ id: 'o1', status: 'completed', updated_at: UPDATED });
+    expect(orderRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'o1', status: 'completed' }),
+    );
+    expect(paymentRepo.findOne).not.toHaveBeenCalled();
+    expect(paymentCore.confirmCodByOrder).not.toHaveBeenCalled();
+    expect(orderCancel.cancel).not.toHaveBeenCalled();
   });
 
   // T3.6: giao COD xác nhận giao dịch trong cùng transaction (NT.ORDER API_Spec route 11 bước 4, NT.PAYMENT §5)
