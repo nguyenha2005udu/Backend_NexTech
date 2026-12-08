@@ -100,6 +100,44 @@ describe('AdminProductService', () => {
     );
   });
 
+  describe('findOne (route 34, B45)', () => {
+    it('sản phẩm ngừng bán vẫn trả đủ quan hệ + review_count; không lọc is_active', async () => {
+      const product = {
+        id: 'p1',
+        is_active: false,
+        category: { id: 'c1' },
+        images: [{ id: 'i1' }],
+        specs: [{ id: 's1' }],
+        tags: [{ id: 't1' }],
+      };
+      productRepo.findOne.mockResolvedValue(product);
+      reviewRepo.count = jest.fn().mockResolvedValue(4);
+
+      await expect(service.findOne('p1')).resolves.toEqual({
+        ...product,
+        review_count: 4,
+      });
+      expect(productRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'p1' },
+        relations: { category: true, images: true, specs: true, tags: true },
+      });
+      expect(reviewRepo.count).toHaveBeenCalledWith({
+        where: { product_id: 'p1' },
+      });
+    });
+
+    it('không có sản phẩm → 404 NT-CAT-1005, không đếm đánh giá', async () => {
+      reviewRepo.count = jest.fn();
+      await expectBusiness(
+        service.findOne('p-x'),
+        404,
+        'NT-CAT-1005',
+        'Không tìm thấy sản phẩm',
+      );
+      expect(reviewRepo.count).not.toHaveBeenCalled();
+    });
+  });
+
   describe('addImage', () => {
     it.each([undefined, '', '   '])(
       'không file, URL %p → 400 NT-CAT-1010, chưa chạm DB',
