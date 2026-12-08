@@ -133,6 +133,7 @@ services:
       RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-600}
       RATE_LIMIT_AUTH_PER_MIN: ${RATE_LIMIT_AUTH_PER_MIN:-30}
       RATE_LIMIT_AI_PER_MIN: ${RATE_LIMIT_AI_PER_MIN:-20}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
       IDENTITY_SERVICE_URL: http://identity-service:3001
       CATALOG_SERVICE_URL: http://catalog-service:3002
       PROMOTION_SERVICE_URL: http://promotion-service:3003

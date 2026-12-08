@@ -537,6 +537,23 @@ describe('rate limit', () => {
     expect((await request(a).get('/api/products')).status).toBe(429);
     expect((await request(a).get('/health')).status).toBe(200);
   });
+
+  const login = (a: ReturnType<typeof make>, forwardedFor: string) =>
+    request(a).post('/api/auth/login').set('X-Forwarded-For', forwardedFor);
+
+  it('TRUST_PROXY_HOPS=1: đếm riêng từng IP khách, chỉ tin IP cuối của X-Forwarded-For', async () => {
+    const a = make({ rateLimitAuthPerMin: 1, trustProxyHops: 1 });
+    expect((await login(a, '203.0.113.1')).status).toBe(200);
+    expect((await login(a, '203.0.113.2')).status).toBe(200);
+    expect((await login(a, '203.0.113.1')).status).toBe(429);
+    expect((await login(a, '9.9.9.9, 203.0.113.1')).status).toBe(429);
+  });
+
+  it('TRUST_PROXY_HOPS=0: bỏ qua X-Forwarded-For, đổi header không né được giới hạn', async () => {
+    const a = make({ rateLimitAuthPerMin: 1 });
+    expect((await login(a, '203.0.113.1')).status).toBe(200);
+    expect((await login(a, '203.0.113.2')).status).toBe(429);
+  });
 });
 
 describe('GET /health/services', () => {

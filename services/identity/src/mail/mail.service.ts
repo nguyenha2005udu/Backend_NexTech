@@ -50,14 +50,14 @@ export class MailService {
     try {
       if (this.transporter) {
         await this.transporter.sendMail({
-          from: `"ShopAI" <${this.mail.user}>`,
+          from: `"NexTech" <${this.mail.user}>`,
           to,
           subject,
           html,
         });
       } else {
         await this.brevo.send({
-          senderName: 'ShopAI',
+          senderName: 'NexTech',
           senderEmail: this.mail.from!,
           to,
           subject,

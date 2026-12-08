@@ -26,6 +26,8 @@ export interface GatewayConfig {
   rateLimitPerMin: number;
   rateLimitAuthPerMin: number;
   rateLimitAiPerMin: number;
+  /** Số proxy tin cậy đứng trước gateway (Express `trust proxy`). 0 = bỏ qua X-Forwarded-For */
+  trustProxyHops: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -63,5 +65,6 @@ export function loadConfig(env: Env = process.env): GatewayConfig {
     rateLimitPerMin: num('RATE_LIMIT_PER_MIN', 600),
     rateLimitAuthPerMin: num('RATE_LIMIT_AUTH_PER_MIN', 30),
     rateLimitAiPerMin: num('RATE_LIMIT_AI_PER_MIN', 20),
+    trustProxyHops: num('TRUST_PROXY_HOPS', 0),
   };
 }
