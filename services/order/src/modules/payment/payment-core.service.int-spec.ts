@@ -102,6 +102,15 @@ describe('PaymentCoreService + PaymentLedgerService (Postgres thật)', () => {
     db.ds.getRepository(Payment).findOneByOrFail({ id });
   const orderStatus = async (id: string) =>
     (await db.ds.getRepository(Order).findOneByOrFail({ id })).status;
+  // Số sự kiện order.paid trong outbox của một đơn (T4.1)
+  const paidEventsOf = async (orderId: string) => {
+    const [{ n }] = await db.ds.query<Array<{ n: string }>>(
+      `SELECT count(*) AS n FROM outbox
+       WHERE payload->>'type' = 'order.paid' AND payload->'data'->>'order_id' = $1`,
+      [orderId],
+    );
+    return Number(n);
+  };
   const ledgerRows = () =>
     db.ds
       .getRepository(PaymentTransaction)
@@ -491,6 +500,21 @@ describe('PaymentCoreService + PaymentLedgerService (Postgres thật)', () => {
       expect(r).toMatchObject({ id: s.paymentId, status: 'success' });
       expect(r.paid_at).toBeInstanceOf(Date);
       expect(await orderStatus(s.orderId)).toBe('paid');
+      expect(await paidEventsOf(s.orderId)).toBe(1);
+    });
+
+    // B48 (NT.PAYMENT v2.10): đơn COD đang giao còn giao dịch pending; không kéo shipped lùi về paid
+    it('confirmCod đơn shipped: giao dịch success, đơn vẫn shipped, không outbox order.paid', async () => {
+      const s = await seed({
+        method: 'cod',
+        code: null,
+        orderStatus: 'shipped',
+      });
+      const r = await core.confirmCod(s.paymentId);
+      expect(r).toMatchObject({ id: s.paymentId, status: 'success' });
+      expect((await payment(s.paymentId)).paid_at).toBeInstanceOf(Date);
+      expect(await orderStatus(s.orderId)).toBe('shipped');
+      expect(await paidEventsOf(s.orderId)).toBe(0);
     });
 
     it('confirmCod: giao dịch PayOS → 400 NT-PAY-1008; COD đã success → 400 NT-PAY-1009; không có → 404', async () => {
