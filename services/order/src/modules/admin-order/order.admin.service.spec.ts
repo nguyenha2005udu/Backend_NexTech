@@ -172,7 +172,8 @@ describe('AdminOrderService.updateStatus', () => {
     );
   });
 
-  it('shipped → completed (B47): đổi trạng thái, không đọc payments, không gọi confirmCod', async () => {
+  // B48 (NT.ORDER v1.12): completed mới ghi nhận thu tiền COD; confirmCodByOrder là UPDATE có điều kiện, không đọc payments
+  it('shipped → completed (B47, B48): confirmCodByOrder cùng transaction, không đọc payments', async () => {
     givenOrder('shipped');
 
     await expect(
@@ -182,18 +183,27 @@ describe('AdminOrderService.updateStatus', () => {
       expect.objectContaining({ id: 'o1', status: 'completed' }),
     );
     expect(paymentRepo.findOne).not.toHaveBeenCalled();
-    expect(paymentCore.confirmCodByOrder).not.toHaveBeenCalled();
+    expect(paymentCore.confirmCodByOrder).toHaveBeenCalledWith(manager, 'o1');
     expect(orderCancel.cancel).not.toHaveBeenCalled();
   });
 
-  // T3.6: giao COD xác nhận giao dịch trong cùng transaction (NT.ORDER API_Spec route 11 bước 4, NT.PAYMENT §5)
-  it('pending → shipped (COD pending): confirmCodByOrder cùng transaction rồi đổi đơn shipped', async () => {
+  it('shipped → completed: ghi giao dịch lỗi → lỗi lan ra, không lưu đơn (rollback)', async () => {
+    givenOrder('shipped');
+    paymentCore.confirmCodByOrder.mockRejectedValueOnce(new Error('db down'));
+    await expect(
+      service.updateStatus('o1', { status: 'completed' }),
+    ).rejects.toThrow('db down');
+    expect(orderRepo.save).not.toHaveBeenCalled();
+  });
+
+  // B48 (NT.ORDER v1.12): shipped là đang giao — không ghi nhận tiền COD (be/ và T3.6 ghi nhận ở đây)
+  it('pending → shipped (COD pending): đổi đơn shipped, không gọi confirmCodByOrder', async () => {
     givenOrder('pending');
     givenPayment({ method: 'cod', status: 'pending' });
     await expect(
       service.updateStatus('o1', { status: 'shipped' }),
     ).resolves.toEqual({ id: 'o1', status: 'shipped', updated_at: UPDATED });
-    expect(paymentCore.confirmCodByOrder).toHaveBeenCalledWith(manager, 'o1');
+    expect(paymentCore.confirmCodByOrder).not.toHaveBeenCalled();
     expect(orderRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'o1', status: 'shipped' }),
     );

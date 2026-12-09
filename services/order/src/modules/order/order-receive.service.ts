@@ -2,11 +2,13 @@
 // Mới, be/ không có (sổ B47, NT.ORDER v1.11 API_Spec §1 route 13, Processing_Flow §4.1).
 // Mẫu khoá như OrderCancelService.cancelByUser: khoá đơn có thời hạn (BR-20) bọc transaction khoá dòng,
 // nên người mua và admin cùng xác nhận thì người sau thấy completed → 400 NT-ORD-1007.
+// Sổ B48 (NT.ORDER v1.12): đơn COD ghi nhận thu tiền cùng transaction (shipped chỉ là đang giao).
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Order } from '../../database/entities/order.entity';
 import { invalidTransition, lockBusyTo409, orderNotFound } from '../../errors';
 import { OrderLockService } from '../../redis/order-lock.service';
+import { PaymentCoreService } from '../payment/payment-core.service';
 
 export interface ConfirmReceivedResponse {
   id: string;
@@ -19,6 +21,7 @@ export class OrderReceiveService {
   constructor(
     private readonly ds: DataSource,
     private readonly lock: OrderLockService,
+    private readonly paymentCore: PaymentCoreService,
   ) {}
 
   confirmReceived(
@@ -30,8 +33,9 @@ export class OrderReceiveService {
       .catch(lockBusyTo409);
   }
 
-  // 2 truy vấn: SELECT … FOR UPDATE, UPDATE … RETURNING (đo thật ở int-spec). Không dùng save: save đọc lại đơn,
-  // thêm 1 truy vấn. Không đọc payments, không outbox, không gỡ hẹn (đơn shipped không có hẹn).
+  // 3 truy vấn: SELECT … FOR UPDATE, UPDATE … RETURNING, UPDATE payments có điều kiện (B48; đo thật ở int-spec).
+  // Không dùng save: save đọc lại đơn, thêm 1 truy vấn. Không đọc payments, không outbox, không gỡ hẹn (đơn shipped
+  // không có hẹn).
   private confirmReceivedTx(userId: string, id: string) {
     return this.ds.transaction(async (m) => {
       const order = await m.findOne(Order, {
@@ -52,6 +56,8 @@ export class OrderReceiveService {
         .returning(['updated_at'])
         .execute();
       const [row] = updated.raw as Array<{ updated_at: Date }>;
+      // B48: nhận hàng COD = thu tiền, giao dịch success cùng transaction (đơn PayOS không đổi gì)
+      await this.paymentCore.confirmCodByOrder(m, id);
       return {
         id,
         status: 'completed' as const,

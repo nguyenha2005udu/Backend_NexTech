@@ -3,9 +3,11 @@ import type { DataSource, EntityManager } from 'typeorm';
 import { Order, type OrderStatus } from '../../database/entities/order.entity';
 import { OrderLockBusyError } from '../../database/db-lock-error';
 import type { OrderLockService } from '../../redis/order-lock.service';
+import type { PaymentCoreService } from '../payment/payment-core.service';
 import { OrderReceiveService } from './order-receive.service';
 
 // PUT /api/orders/:id/confirm-received — NT.ORDER v1.11 API_Spec §1 route 13, Component_Class_Design §7 (sổ B47).
+// B48 (v1.12): đơn COD ghi nhận thu tiền (confirmCodByOrder) trong cùng transaction.
 // Số truy vấn, đua người mua/admin với Postgres thật: order-receive.service.int-spec.ts.
 
 const UPDATED = new Date('2026-12-08T10:00:00Z');
@@ -26,9 +28,11 @@ describe('OrderReceiveService.confirmReceived', () => {
     ),
   };
   const lock = { withOrderLock: jest.fn() };
+  const paymentCore = { confirmCodByOrder: jest.fn() };
   const service = new OrderReceiveService(
     ds as unknown as DataSource,
     lock as unknown as OrderLockService,
+    paymentCore as unknown as PaymentCoreService,
   );
 
   const givenOrder = (status: OrderStatus | null) =>
@@ -43,6 +47,7 @@ describe('OrderReceiveService.confirmReceived', () => {
       fn.mockReturnValue(qb);
     }
     qb.execute.mockResolvedValue({ raw: [{ updated_at: UPDATED }] });
+    paymentCore.confirmCodByOrder.mockResolvedValue(true);
     lock.withOrderLock.mockImplementation(
       (_id: string, fn: () => Promise<unknown>) => fn(),
     );
@@ -60,6 +65,20 @@ describe('OrderReceiveService.confirmReceived', () => {
     expect(qb.set).toHaveBeenCalledWith({ status: 'completed' });
     expect(qb.where).toHaveBeenCalledWith('id = :id', { id: 'o1' });
     expect(qb.returning).toHaveBeenCalledWith(['updated_at']);
+  });
+
+  it('ghi nhận thu tiền COD bằng manager của transaction (B48)', async () => {
+    givenOrder('shipped');
+    await service.confirmReceived('u1', 'o1');
+    expect(paymentCore.confirmCodByOrder).toHaveBeenCalledWith(m, 'o1');
+  });
+
+  it('ghi giao dịch lỗi → lỗi lan ra để transaction rollback (B48)', async () => {
+    givenOrder('shipped');
+    paymentCore.confirmCodByOrder.mockRejectedValue(new Error('db down'));
+    await expect(service.confirmReceived('u1', 'o1')).rejects.toThrow(
+      'db down',
+    );
   });
 
   it('bọc withOrderLock theo id đơn, khoá dòng theo id + user_id (BR-20)', async () => {
@@ -91,6 +110,7 @@ describe('OrderReceiveService.confirmReceived', () => {
       `Không thể chuyển đơn từ "${status}" sang "completed"`,
     );
     expect(qb.execute).not.toHaveBeenCalled();
+    expect(paymentCore.confirmCodByOrder).not.toHaveBeenCalled();
   });
 
   it('không có hoặc đơn của người khác → 404 NT-ORD-1006', async () => {

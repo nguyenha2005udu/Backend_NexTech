@@ -4,7 +4,8 @@
 //   save (bớt câu đọc lại). Thêm BR-10: trả hai link → needs_refund; tiền về khi đơn huỷ/failed → needs_refund.
 //   Chốt sổ tiền về cùng transaction (ledgerId). T4.1: outbox order.paid. T3.10: gỡ hẹn hạn giữ hàng sau commit.
 // - markFailed: một UPDATE … WHERE status='pending' (B15) thay đọc rồi save: không ghi failed đè success.
-// - confirmCod: withOrderLock (T3.9), khoá đơn rồi giao dịch như markSuccess (be/ không khoá đơn); đổi đơn paid như be/.
+// - confirmCod: withOrderLock (T3.9), khoá đơn rồi giao dịch như markSuccess (be/ không khoá đơn); đổi đơn paid như be/,
+//   nhưng chỉ khi đơn đang pending (sổ B48, NT.PAYMENT v2.10): đơn COD shipped (đang giao) giữ nguyên.
 // - confirmCodForOrder → confirmCodByOrder(manager, orderId); thêm voidPendingByOrder (từ releaseOrderResources
 //   của be/ dòng 77–79), sumRevenue (từ getOverview của be/ admin/statistics, dòng 45–51).
 import { Injectable, Logger } from '@nestjs/common';
@@ -263,16 +264,20 @@ export class PaymentCoreService {
         { id: p.id },
         { status: 'success', paid_at: paidAt },
       );
-      // be/: đặt đơn paid (không điều kiện). T4.1: order.paid cùng transaction
-      await m.update(Order, { id: p.order_id }, { status: 'paid' });
-      if (order) await orderEvents.paid(m, order);
+      // be/ đặt đơn paid không điều kiện. B48 (NT.PAYMENT v2.10): chỉ khi đơn đang pending; đơn COD shipped (đang
+      // giao, shipper đã nộp tiền) giữ shipped, không phát order.paid. T4.1: order.paid cùng transaction
+      if (order?.status === 'pending') {
+        await m.update(Order, { id: p.order_id }, { status: 'paid' });
+        await orderEvents.paid(m, order);
+      }
       return { ...p, status: 'success', paid_at: paidAt };
     });
   }
 
   /**
-   * Admin giao đơn COD (pending → shipped): giao dịch COD pending → success trong transaction của bên gọi; bên gọi
-   * tự đổi đơn. Trường hợp khác không làm gì, không ném lỗi (be/ confirmCodForOrder). true khi đã ghi nhận.
+   * Đơn COD hoàn tất (shipped → completed, người mua hoặc admin — sổ B48; be/ gọi khi pending → shipped): giao dịch
+   * COD pending → success trong transaction của bên gọi; bên gọi tự đổi đơn. Trường hợp khác (đơn PayOS) không làm
+   * gì, không ném lỗi (be/ confirmCodForOrder). true khi đã ghi nhận.
    */
   async confirmCodByOrder(m: EntityManager, orderId: string): Promise<boolean> {
     const r = await m.update(

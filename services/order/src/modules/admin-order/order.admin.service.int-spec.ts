@@ -260,7 +260,8 @@ describe('AdminOrderService (Postgres thật)', () => {
     },
   );
 
-  it('giao đơn COD (pending → shipped): giao dịch success cùng transaction; ≤ 6 truy vấn (T3.6)', async () => {
+  // B48 (NT.ORDER v1.12): shipped là đang giao, chưa thu tiền COD (T3.6 theo be/ ghi nhận tiền ở đây)
+  it('giao đơn COD (pending → shipped): đơn shipped, giao dịch vẫn pending, paid_at null; 4 truy vấn (≤ 6)', async () => {
     const id = await seedOrder(db.ds, {
       user_id: randomUUID(),
       status: 'pending',
@@ -283,8 +284,9 @@ describe('AdminOrderService (Postgres thật)', () => {
       [id],
     );
     expect(row.o).toBe('shipped');
-    expect(row.p).toBe('success');
-    expect(row.paid).toBeInstanceOf(Date);
-    expect(n).toBeLessThanOrEqual(6);
+    expect(row.p).toBe('pending');
+    expect(row.paid).toBeNull();
+    // khoá đọc đơn, đọc payments, save đọc lại, UPDATE orders (B48: bỏ UPDATE payments)
+    expect(n).toBe(4);
   });
 });
