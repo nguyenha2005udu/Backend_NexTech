@@ -1,0 +1,1330 @@
+# Sinh tự động bởi scripts/openapi/export.mjs. Không sửa tay: sửa decorator trong code rồi chạy npm run openapi:export
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_health
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '503':
+          description: Một phụ thuộc cục bộ (DB, Redis, RabbitMQ) không sẵn sàng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - health
+      summary: Kiểm tra sức khoẻ service (DB và phụ thuộc cục bộ)
+      security: []
+  /api/cart:
+    get:
+      operationId: CartController_getMyCart
+      parameters: []
+      responses:
+        '200':
+          description: 'Giỏ hàng. Catalog lỗi thì vẫn trả giỏ, kèm degraded: true để giao diện báo giá chưa cập nhật'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Xem giỏ hàng, giá và tồn lấy từ catalog lúc xem
+      tags:
+        - cart
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/cart/items:
+    post:
+      operationId: CartController_addItem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCartItemDto'
+      responses:
+        '201':
+          description: Đã thêm hoặc cộng dồn dòng giỏ
+        '400':
+          description: NT-ORD-1005 số lượng vượt tồn khả dụng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-ORD-1011 không tìm thấy sản phẩm, hoặc sản phẩm đã ngừng bán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: NT-GEN-0503 catalog-service không sẵn sàng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Thêm sản phẩm vào giỏ, kiểm tra tồn sớm
+      tags:
+        - cart
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/cart/items/{id}:
+    put:
+      operationId: CartController_updateItem
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: NT-ORD-1005 số lượng vượt tồn khả dụng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-ORD-1010 không tìm thấy dòng giỏ của người gọi; NT-ORD-1011 không tìm thấy sản phẩm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: NT-GEN-0503 catalog-service không sẵn sàng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đổi số lượng một dòng giỏ của người gọi
+      tags:
+        - cart
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+    delete:
+      operationId: CartController_removeItem
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-ORD-1010 không tìm thấy dòng giỏ của người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Xoá một dòng giỏ của người gọi
+      tags:
+        - cart
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/orders:
+    get:
+      operationId: OrderController_findMine
+      parameters:
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - processing
+              - pending
+              - paid
+              - shipped
+              - completed
+              - cancelled
+              - failed
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách đơn của người gọi (đọc snapshot)
+      tags:
+        - orders
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+    post:
+      description: >-
+        Header Idempotency-Key: gửi lại cùng khoá khi đơn processing hoặc đã thành công thì trả lại đơn cũ, không giữ
+        kho thêm.
+      operationId: CheckoutController_checkout
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderDto'
+      responses:
+        '201':
+          description: 'Saga thành công, đơn pending: đã giữ kho, đã ghi nhận mã, đã xoá dòng giỏ, đã ghi outbox'
+        '202':
+          description: >-
+            Chưa rõ kết quả (hết ngân sách 8 giây hoặc lời gọi ghi bị timeout). Đơn processing, hỏi lại GET
+            /api/orders/{id}
+        '400':
+          description: >-
+            Lỗi nghiệp vụ, đã hoàn tác: NT-ORD-1001 giỏ trống; NT-ORD-1002 địa chỉ không hợp lệ; NT-ORD-1003 dòng giỏ đã
+            chọn không còn; NT-ORD-1004 sản phẩm không khả dụng; NT-PRM-1001…1005, 1007 mã không dùng được (BR-02,
+            BR-03)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: >-
+            NT-CAT-1001 không đủ hàng (BR-01); NT-CAT-1002 sản phẩm không khả dụng; NT-PRM-1006 mã hết lượt (BR-02);
+            NT-ORD-1009 đơn khác của cùng giỏ đang xử lý
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: NT-GEN-0503 service phụ thuộc lỗi, chắc chắn chưa làm gì hoặc đã hoàn tác
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: NT-GEN-0504 service phụ thuộc quá chậm ở bước kiểm tra đầu vào, chưa tạo đơn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: 'Đặt hàng từ giỏ: saga qua identity, catalog, promotion (UC-07)'
+      tags:
+        - Checkout
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/orders/{id}:
+    get:
+      operationId: OrderController_findOneMine
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-ORD-1006 không tìm thấy đơn hàng, hoặc đơn không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: 'Chi tiết đơn: snapshot sản phẩm, giá, địa chỉ, trạng thái, payment rút gọn; failure khi failed'
+      tags:
+        - orders
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/orders/{id}/confirm-received:
+    put:
+      operationId: OrderController_confirmReceived
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: NT-ORD-1007 không thể chuyển trạng thái (chỉ từ shipped, BR-06)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-ORD-1006 không tìm thấy đơn hàng, hoặc đơn không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-ORD-1012 đơn đang được xử lý bởi thao tác khác (khoá đơn bận, BR-20)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: 'Người mua xác nhận đã nhận hàng: shipped → completed; đơn COD ghi nhận thu tiền cùng transaction'
+      tags:
+        - orders
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/payments:
+    post:
+      operationId: PaymentController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentDto'
+      responses:
+        '201':
+          description: Đã tạo giao dịch; PayOS kèm payment_url
+        '400':
+          description: NT-PAY-1002 đơn không ở trạng thái pending; NT-PAY-1010 đơn đã hết hạn thanh toán (BR-19)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-PAY-1001 không tìm thấy đơn hàng hoặc giao dịch thanh toán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-PAY-1003 đơn đã có giao dịch còn hiệu lực (BR-08)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: NT-PAY-1006 lỗi tạo link thanh toán PayOS, đơn vẫn pending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Tạo thanh toán COD hoặc PayOS cho đơn pending (BR-08); payment failed được dùng lại
+      tags:
+        - payments
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/payments/{id}/status:
+    get:
+      operationId: PaymentController_getStatus
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NT-PAY-1007 giao dịch không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-PAY-1001 không tìm thấy đơn hàng hoặc giao dịch thanh toán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Trạng thái giao dịch; đang pending thì tự hỏi PayOS để đối soát
+      tags:
+        - payments
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/webhooks/payos:
+    post:
+      operationId: PayosWebhookController_handle
+      parameters: []
+      responses:
+        '200':
+          description: >-
+            Đã xử lý. Webhook trùng, sai số tiền (NT-PAY-1005, BR-09) hoặc sai trạng thái vẫn trả 200 và không đổi dữ
+            liệu, chỉ ghi sổ payment_transactions
+        '400':
+          description: NT-PAY-1004 webhook thiếu hoặc sai chữ ký
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: NT-GEN-0503 khoá đơn bận, PayOS sẽ gửi lại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: >-
+        PayOS báo kết quả thanh toán: kiểm chữ ký, kiểm số tiền (BR-09), ghi paid; tiền đến sau huỷ thì needs_refund
+        (BR-10)
+      tags:
+        - webhooks
+      x-access: public
+      security: []
+  /api/orders/{id}/cancel:
+    put:
+      operationId: CheckoutController_cancel
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: NT-ORD-1008 đơn đã được xử lý, không thể huỷ (chỉ huỷ được đơn pending, BR-06)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-ORD-1006 không tìm thấy đơn hàng, hoặc đơn không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-ORD-1012 đơn đang được xử lý bởi thao tác khác (khoá đơn bận, BR-20)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Người mua huỷ đơn pending (BR-06), nhả kho và mã đúng một lần (BR-07)
+      tags:
+        - Checkout
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/orders:
+    get:
+      operationId: AdminOrderController_findAll
+      parameters:
+        - name: search
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - processing
+              - pending
+              - paid
+              - shipped
+              - completed
+              - cancelled
+              - failed
+        - name: from
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: to
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách đơn cho quản trị, lọc theo trạng thái, tìm theo tên khách
+      tags:
+        - admin/orders
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/orders/{id}:
+    get:
+      operationId: AdminOrderController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-ORD-1006 không tìm thấy đơn hàng, hoặc đơn không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Chi tiết đơn cho quản trị, kèm payment và địa chỉ giao
+      tags:
+        - admin/orders
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/orders/{id}/status:
+    put:
+      operationId: AdminOrderController_updateStatus
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrderStatusDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: NT-ORD-1007 không thể chuyển đơn từ trạng thái hiện tại sang trạng thái yêu cầu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-ORD-1006 không tìm thấy đơn hàng, hoặc đơn không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-ORD-1012 đơn đang được xử lý bởi thao tác khác (khoá đơn bận, BR-20)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: 'Admin đổi trạng thái: shipped, cancelled hoặc completed theo bảng chuyển (BR-06)'
+      tags:
+        - admin/orders
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/payments:
+    get:
+      operationId: AdminPaymentController_findAll
+      parameters:
+        - name: method
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - cod
+              - payos
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - success
+              - failed
+              - refunded
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Nhật ký giao dịch, lọc theo phương thức, trạng thái, needs_refund
+      tags:
+        - admin/payments
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/payments/{id}:
+    get:
+      operationId: AdminPaymentController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-PAY-1001 không tìm thấy đơn hàng hoặc giao dịch thanh toán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Chi tiết giao dịch kèm lịch sử tiền về
+      tags:
+        - admin/payments
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/payments/{id}/confirm-cod:
+    post:
+      operationId: AdminPaymentController_confirmCod
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmCodPaymentDto'
+      responses:
+        '201':
+          description: ''
+        '400':
+          description: NT-PAY-1008 chỉ áp dụng cho giao dịch COD; NT-PAY-1009 giao dịch không ở trạng thái cho phép
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-PAY-1001 không tìm thấy đơn hàng hoặc giao dịch thanh toán
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Admin xác nhận đã thu tiền COD; giao dịch và đơn đổi trong một transaction
+      tags:
+        - admin/payments
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/statistics/revenue:
+    get:
+      operationId: AdminRevenueController_getRevenue
+      parameters:
+        - name: groupBy
+          required: false
+          in: query
+          schema:
+            default: month
+            type: string
+            enum:
+              - week
+              - month
+        - name: from
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: to
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Thống kê doanh thu theo khoảng thời gian
+      tags:
+        - AdminRevenue
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/statistics/overview:
+    get:
+      operationId: AdminStatisticsController_getOverview
+      parameters:
+        - name: from
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: to
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Thống kê tổng quan; identity hoặc catalog lỗi thì phần đó null và liệt kê trong unavailable
+      tags:
+        - admin/statistics
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /internal/purchases/check:
+    get:
+      operationId: PurchasesInternalController_check
+      parameters:
+        - name: user_id
+          required: true
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: product_id
+          required: true
+          in: query
+          schema:
+            format: uuid
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Catalog hỏi người dùng đã mua sản phẩm chưa (đơn paid, shipped, completed) để cho đánh giá (BR-11)
+      tags:
+        - internal
+      security:
+        - internal: []
+info:
+  title: NexTech order-service
+  description: >-
+    NexTech order-service: giỏ hàng, đặt hàng (saga), thanh toán, quản trị đơn.
+
+
+    Client gọi qua API Gateway (http://localhost:8080). Route /internal/* chỉ dùng trong mạng nội bộ, cần header
+    X-Internal-Token. Mọi lỗi 4xx/5xx có dạng ErrorResponse (statusCode, code, message, error, request_id).
+  version: 1.0.0
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:8080
+    description: Qua API Gateway
+components:
+  securitySchemes:
+    access_token:
+      type: apiKey
+      in: cookie
+      name: access_token
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+    internal:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+  schemas:
+    AddCartItemDto:
+      type: object
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+          default: 1
+          minimum: 1
+      required:
+        - product_id
+    UpdateCartItemDto:
+      type: object
+      properties:
+        quantity:
+          type: number
+          minimum: 1
+      required:
+        - quantity
+    CreatePaymentDto:
+      type: object
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        method:
+          type: string
+          enum:
+            - cod
+            - payos
+      required:
+        - order_id
+        - method
+    CreateOrderDto:
+      type: object
+      properties:
+        address_id:
+          type: string
+          format: uuid
+        discount_code:
+          type: string
+          maxLength: 50
+        freeship_code:
+          type: string
+          maxLength: 50
+        note:
+          type: string
+        cart_item_ids:
+          minItems: 1
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - address_id
+    UpdateOrderStatusDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - shipped
+            - cancelled
+            - completed
+      required:
+        - status
+    ConfirmCodPaymentDto:
+      type: object
+      properties: {}
+    ErrorResponse:
+      type: object
+      required:
+        - statusCode
+        - code
+        - message
+        - request_id
+      properties:
+        statusCode:
+          type: integer
+          example: 409
+        code:
+          type: string
+          example: NT-CAT-1001
+          description: Mã lỗi hệ thống NT-<SERVICE>-<số>
+        message:
+          type: string
+          example: Sản phẩm không đủ số lượng tồn kho khả dụng
+        error:
+          type: string
+          example: Conflict
+        request_id:
+          type: string
+          format: uuid

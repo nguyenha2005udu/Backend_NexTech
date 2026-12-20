@@ -9,6 +9,8 @@ tests/
 # Số liệu thô của thí nghiệm — chỉ SUMMARY.md lên Git
 experiments/results/raw/*
 !experiments/results/raw/.gitkeep
+# Báo cáo Newman sinh mỗi lần chạy npm run test:api
+experiments/results/newman/
 
 # Ghi chú review code local
 claude/
@@ -29,4 +31,6 @@ be/
 # Thư viện và bản build
 node_modules/
 dist/
+# Bản dịch tạm của scripts/openapi/export.mjs (script tự xoá, phòng khi bị ngắt giữa chừng)
+dist-openapi/
 *.tsbuildinfo

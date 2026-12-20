@@ -1,0 +1,128 @@
+# Viết tay. Gateway là Express, không sinh tự động như các service NestJS.
+# Chỉ mô tả route của chính gateway và các lỗi gateway tự trả; route nghiệp vụ /api/* được chuyển nguyên
+# tới service, xem services/<service>/openapi.yaml. Bảng định tuyến và mức truy cập: gateway/src/routes.ts.
+openapi: 3.0.3
+info:
+  title: NexTech API Gateway
+  version: 1.0.0
+  description: |
+    Cổng vào duy nhất của hệ thống (cổng 8080). Gateway làm các việc sau:
+    - Định tuyến /api/* tới 6 service theo gateway/src/routes.ts.
+    - Xác thực JWT (cookie access_token hoặc Authorization: Bearer).
+    - Chặn /api/admin/* nếu người gọi không có vai trò admin.
+    - Rate limit chung, cho đăng nhập và cho route AI.
+    - Gắn X-Request-ID.
+    - Trả 503 hoặc 504 khi service đích lỗi.
+
+    Gateway xoá mọi header X-User-* và X-Internal-Token do client gửi, rồi mới gắn lại.
+    Gateway không định tuyến /internal/*.
+
+    Mọi lỗi của gateway có dạng ErrorResponse, với mã NT-GW-*.
+servers:
+  - url: http://localhost:8080
+    description: Chạy local bằng docker compose
+tags:
+  - name: health
+    description: Kiểm tra sức khoẻ gateway và các service
+paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: gatewayHealth
+      summary: Gateway còn sống (không kiểm tra service khác)
+      security: []
+      responses:
+        '200':
+          description: Gateway đang chạy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, uptime_s]
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: gateway }
+                  uptime_s: { type: integer, example: 120 }
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /health/services:
+    get:
+      tags: [health]
+      operationId: gatewayHealthServices
+      summary: Gọi /health của từng service (timeout 1 giây mỗi service), phục vụ demo
+      security: []
+      responses:
+        '200':
+          description: Trạng thái up/down của từng service. Luôn trả 200, kể cả khi có service down
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [services]
+                properties:
+                  services:
+                    type: object
+                    additionalProperties:
+                      type: string
+                      enum: [up, down]
+                    example:
+                      identity: up
+                      catalog: up
+                      promotion: up
+                      order: down
+                      notification: up
+                      assistant: up
+        '429':
+          $ref: '#/components/responses/RateLimited'
+components:
+  securitySchemes:
+    access_token:
+      type: apiKey
+      in: cookie
+      name: access_token
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [statusCode, code, message, request_id]
+      properties:
+        statusCode: { type: integer, example: 401 }
+        code: { type: string, example: NT-GW-0401, description: Mã lỗi hệ thống NT-<SERVICE>-<số> }
+        message: { type: string, example: Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn }
+        error: { type: string, example: Unauthorized }
+        request_id: { type: string, format: uuid }
+  # Lỗi gateway tự trả cho mọi route /api/*, trước khi tới service
+  responses:
+    Unauthorized:
+      description: NT-GW-0401 chưa đăng nhập hoặc phiên đăng nhập đã hết hạn (route mức user, admin)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: NT-GW-0003 không đủ quyền (route /api/admin/* cần vai trò admin)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: NT-GW-0404 không có route nào khớp đường dẫn
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimited:
+      description: NT-GW-0429 gọi quá nhanh (giới hạn chung, đăng nhập hoặc AI)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UpstreamUnavailable:
+      description: NT-GW-0503 service đích không sẵn sàng (từ chối kết nối, không phân giải được tên)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UpstreamTimeout:
+      description: NT-GW-0504 service đích quá thời gian chờ (PROXY_TIMEOUT_MS)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }

@@ -1,3 +1,4 @@
+import { ApiOperation } from '@nestjs/swagger';
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { InternalTokenGuard } from '@nextech/service-kit';
 import { ProductsInternalService } from './products.internal.service';
@@ -8,6 +9,7 @@ import { ProductsInternalService } from './products.internal.service';
 export class StatsInternalController {
   constructor(private readonly service: ProductsInternalService) {}
 
+  @ApiOperation({ summary: 'Số liệu sản phẩm cho thống kê tổng quan' })
   @Get('products')
   products() {
     return this.service.stats();

@@ -1,3 +1,4 @@
+import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { InternalTokenGuard } from '@nextech/service-kit';
 import { AuthService } from '../modules/auth/auth.service';
@@ -10,6 +11,14 @@ import { RefreshInternalDto } from './internal.dto';
 export class AuthInternalController {
   constructor(private readonly auth: AuthService) {}
 
+  @ApiOperation({
+    summary: 'Gateway nhờ cấp lại token khi access token hết hạn',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'NT-IDN-1001 refresh token không hợp lệ',
+  })
+  @ApiResponse({ status: 403, description: 'NT-IDN-1002 tài khoản đã bị khoá' })
   @Post('refresh')
   @HttpCode(200)
   refresh(@Body() dto: RefreshInternalDto) {

@@ -1,3 +1,4 @@
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   Controller,
   Post,
@@ -32,6 +33,7 @@ import { clearAuthCookies, setAuthCookies } from './auth.cookies';
 
 // Chép từ be/src/users/auth/auth.controller.ts. Đổi: `/auth/me` dùng GatewayUserGuard thay JwtAccessGuard
 // (gateway đã xác thực và refresh hộ); `CurrentUser` từ service-kit (NT.IDENTITY Component_Class_Design §2).
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -47,41 +49,92 @@ export class AuthController {
     setAuthCookies(res, this.config, accessToken, refreshToken);
   }
 
+  @ApiOperation({ summary: 'Gửi OTP đăng ký tới email' })
+  @ApiResponse({
+    status: 409,
+    description: 'NT-IDN-1006 email đã được sử dụng',
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'NT-IDN-1008 gửi OTP quá nhanh (chờ 60 giây)',
+  })
+  @ApiResponse({ status: 503, description: 'NT-IDN-1012 không gửi được email' })
   @Post('send-otp')
   @HttpCode(200)
   sendOtp(@Body() dto: SendOtpDto) {
     return this.authService.sendOtp(dto);
   }
 
+  @ApiOperation({ summary: 'Xác thực OTP đăng ký' })
+  @ApiResponse({
+    status: 400,
+    description: 'NT-IDN-1007 OTP sai, hết hạn hoặc vượt số lần thử',
+  })
   @Post('verify-otp')
   @HttpCode(200)
   verifyOtp(@Body() dto: VerifyOtpDto) {
     return this.authService.verifyOtp(dto);
   }
 
+  @ApiOperation({ summary: 'Đăng ký tài khoản sau khi đã xác thực OTP' })
+  @ApiResponse({ status: 201, description: 'Tạo tài khoản vai trò user' })
+  @ApiResponse({
+    status: 400,
+    description: 'NT-IDN-1009 chưa xác thực OTP hoặc đã hết hạn',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'NT-IDN-1006 email đã được sử dụng',
+  })
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
+  @ApiOperation({
+    summary: 'Gửi OTP khôi phục mật khẩu',
+    description:
+      'Email không có hoặc không phải tài khoản local vẫn trả câu chung (giữ như monolith).',
+  })
+  @ApiResponse({ status: 429, description: 'NT-IDN-1008 gửi OTP quá nhanh' })
+  @ApiResponse({ status: 503, description: 'NT-IDN-1012 không gửi được email' })
   @Post('forgot-password')
   @HttpCode(200)
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
   }
 
+  @ApiOperation({ summary: 'Xác thực OTP khôi phục mật khẩu' })
+  @ApiResponse({
+    status: 400,
+    description: 'NT-IDN-1007 OTP sai, hết hạn hoặc vượt số lần thử',
+  })
   @Post('verify-reset-otp')
   @HttpCode(200)
   verifyResetOtp(@Body() dto: VerifyResetOtpDto) {
     return this.authService.verifyResetOtp(dto);
   }
 
+  @ApiOperation({ summary: 'Đặt mật khẩu mới, thu hồi refresh token' })
+  @ApiResponse({
+    status: 400,
+    description: 'NT-IDN-1009 chưa xác thực OTP hoặc đã hết hạn',
+  })
   @Post('reset-password')
   @HttpCode(200)
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
   }
 
+  @ApiOperation({
+    summary:
+      'Đăng nhập bằng email và mật khẩu, đặt cookie access_token và refresh_token',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'NT-IDN-1005 sai email hoặc mật khẩu',
+  })
+  @ApiResponse({ status: 403, description: 'NT-IDN-1002 tài khoản đã bị khoá' })
   @Post('login')
   @HttpCode(200)
   async login(
@@ -101,11 +154,13 @@ export class AuthController {
   // Lấy thông tin user hiện tại. Gateway đã xác thực access token (refresh hộ nếu hết hạn)
   // và gắn X-User-*. Trả 401 nếu phiên không hợp lệ.
   @UseGuards(GatewayUserGuard)
+  @ApiOperation({ summary: 'Thông tin người dùng đang đăng nhập' })
   @Get('me')
   me(@CurrentUser() user: GatewayUser) {
     return this.authService.getMe(user.sub);
   }
 
+  @ApiOperation({ summary: 'Đăng xuất, thu hồi refresh token, xoá cookie' })
   @Post('logout')
   @HttpCode(200)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -119,6 +174,12 @@ export class AuthController {
   }
 
   @UseGuards(JwtRefreshGuard)
+  @ApiOperation({ summary: 'Cấp lại access token từ refresh token' })
+  @ApiResponse({
+    status: 401,
+    description: 'NT-IDN-1001 refresh token không hợp lệ',
+  })
+  @ApiResponse({ status: 403, description: 'NT-IDN-1002 tài khoản đã bị khoá' })
   @Post('refresh')
   @HttpCode(200)
   async refresh(
@@ -155,10 +216,16 @@ export class AuthController {
 
   // Google
   @UseGuards(GoogleAuthGuard)
+  @ApiOperation({ summary: 'Chuyển sang đăng nhập Google (302)' })
   @Get('google')
   googleAuth() {}
 
   @UseGuards(GoogleAuthGuard)
+  @ApiOperation({ summary: 'Google gọi lại sau khi đăng nhập' })
+  @ApiResponse({
+    status: 401,
+    description: 'NT-IDN-1010 mạng xã hội không trả về email',
+  })
   @Get('google/callback')
   googleCallback(@Req() req: Request, @Res() res: Response) {
     return this.finishOAuth(req, res);
@@ -166,10 +233,16 @@ export class AuthController {
 
   // Facebook
   @UseGuards(FacebookAuthGuard)
+  @ApiOperation({ summary: 'Chuyển sang đăng nhập Facebook (302)' })
   @Get('facebook')
   facebookAuth() {}
 
   @UseGuards(FacebookAuthGuard)
+  @ApiOperation({ summary: 'Facebook gọi lại sau khi đăng nhập' })
+  @ApiResponse({
+    status: 401,
+    description: 'NT-IDN-1010 mạng xã hội không trả về email',
+  })
   @Get('facebook/callback')
   facebookCallback(@Req() req: Request, @Res() res: Response) {
     return this.finishOAuth(req, res);
@@ -177,6 +250,13 @@ export class AuthController {
 
   // App mobile đổi mã một lần (nhận từ deep link) lấy cookie phiên — cùng dạng
   // trả về với POST /auth/login.
+  @ApiOperation({
+    summary: 'Đổi mã đăng nhập mạng xã hội (dùng một lần, 60 giây) lấy token',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'NT-IDN-1011 mã đăng nhập mạng xã hội không hợp lệ',
+  })
   @Post('oauth/exchange')
   @HttpCode(200)
   async oauthExchange(

@@ -1,0 +1,8 @@
+# Cấu hình lint OpenAPI (npm run lint:openapi). Dựa trên bộ recommended của Redocly.
+extends:
+  - recommended
+rules:
+  # Dự án học phần, không phát hành giấy phép
+  info-license: off
+  # Server khai là gateway chạy local (http://localhost:8080), không phải example.com
+  no-server-example.com: off

@@ -1,0 +1,4 @@
+[
+  { "name": "catalog", "listen": "0.0.0.0:13002", "upstream": "catalog-service:3002", "enabled": true },
+  { "name": "promotion", "listen": "0.0.0.0:13003", "upstream": "promotion-service:3003", "enabled": true }
+]
