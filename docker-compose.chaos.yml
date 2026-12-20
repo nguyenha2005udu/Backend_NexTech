@@ -1,0 +1,24 @@
+# Thêm Toxiproxy để làm chậm / cắt lời gọi order → catalog, promotion (NT_Failure_Experiment_Guide §2).
+# Chạy kèm file chính:
+#   RATE_LIMIT_PER_MIN=0 docker compose -f docker-compose.yml -f docker-compose.chaos.yml up -d --build
+# Chế độ "trước khi xử lý" thêm RESILIENCE_ENABLED=false PROXY_TIMEOUT_MS=60000.
+# Chỉ order đi qua proxy; gateway và assistant vẫn gọi thẳng catalog, nên GET /api/products đo được riêng.
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes: ["./infra/toxiproxy:/config:ro"]
+    ports: ["8474:8474"]
+    networks: [nextech]
+
+  order-service:
+    environment:
+      CATALOG_SERVICE_URL: http://toxiproxy:13002
+      PROMOTION_SERVICE_URL: http://toxiproxy:13003
+    depends_on:
+      toxiproxy: { condition: service_started }
+
+  identity-service:
+    environment:
+      # load01..50@nextech.local / Load@123 cho k6
+      SEED_LOAD: "true"

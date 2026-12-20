@@ -1,0 +1,1774 @@
+# Sinh tự động bởi scripts/openapi/export.mjs. Không sửa tay: sửa decorator trong code rồi chạy npm run openapi:export
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_health
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '503':
+          description: Một phụ thuộc cục bộ (DB, Redis, RabbitMQ) không sẵn sàng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - health
+      summary: Kiểm tra sức khoẻ service (DB và phụ thuộc cục bộ)
+      security: []
+  /api/auth/send-otp:
+    post:
+      operationId: AuthController_sendOtp
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendOtpDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-IDN-1006 email đã được sử dụng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: NT-IDN-1008 gửi OTP quá nhanh (chờ 60 giây)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: NT-IDN-1012 không gửi được email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Gửi OTP đăng ký tới email
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/verify-otp:
+    post:
+      operationId: AuthController_verifyOtp
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: NT-IDN-1007 OTP sai, hết hạn hoặc vượt số lần thử
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Xác thực OTP đăng ký
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/register:
+    post:
+      operationId: AuthController_register
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '201':
+          description: Tạo tài khoản vai trò user
+        '400':
+          description: NT-IDN-1009 chưa xác thực OTP hoặc đã hết hạn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-IDN-1006 email đã được sử dụng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đăng ký tài khoản sau khi đã xác thực OTP
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/forgot-password:
+    post:
+      description: Email không có hoặc không phải tài khoản local vẫn trả câu chung (giữ như monolith).
+      operationId: AuthController_forgotPassword
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: NT-IDN-1008 gửi OTP quá nhanh
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: NT-IDN-1012 không gửi được email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Gửi OTP khôi phục mật khẩu
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/verify-reset-otp:
+    post:
+      operationId: AuthController_verifyResetOtp
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyResetOtpDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: NT-IDN-1007 OTP sai, hết hạn hoặc vượt số lần thử
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Xác thực OTP khôi phục mật khẩu
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/reset-password:
+    post:
+      operationId: AuthController_resetPassword
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: NT-IDN-1009 chưa xác thực OTP hoặc đã hết hạn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đặt mật khẩu mới, thu hồi refresh token
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: NT-IDN-1005 sai email hoặc mật khẩu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NT-IDN-1002 tài khoản đã bị khoá
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đăng nhập bằng email và mật khẩu, đặt cookie access_token và refresh_token
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/me:
+    get:
+      operationId: AuthController_me
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Thông tin người dùng đang đăng nhập
+      tags:
+        - auth
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/auth/logout:
+    post:
+      operationId: AuthController_logout
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đăng xuất, thu hồi refresh token, xoá cookie
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/refresh:
+    post:
+      operationId: AuthController_refresh
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: NT-IDN-1001 refresh token không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NT-IDN-1002 tài khoản đã bị khoá
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Cấp lại access token từ refresh token
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/google:
+    get:
+      operationId: AuthController_googleAuth
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Chuyển sang đăng nhập Google (302)
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/google/callback:
+    get:
+      operationId: AuthController_googleCallback
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: NT-IDN-1010 mạng xã hội không trả về email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Google gọi lại sau khi đăng nhập
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/facebook:
+    get:
+      operationId: AuthController_facebookAuth
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Chuyển sang đăng nhập Facebook (302)
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/facebook/callback:
+    get:
+      operationId: AuthController_facebookCallback
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: NT-IDN-1010 mạng xã hội không trả về email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Facebook gọi lại sau khi đăng nhập
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/auth/oauth/exchange:
+    post:
+      operationId: AuthController_oauthExchange
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthExchangeDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: NT-IDN-1011 mã đăng nhập mạng xã hội không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đổi mã đăng nhập mạng xã hội (dùng một lần, 60 giây) lấy token
+      tags:
+        - auth
+      x-access: public
+      security: []
+  /api/users/me:
+    get:
+      operationId: ProfileController_getMe
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - Profile
+      summary: GET /api/users/me
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+    put:
+      operationId: ProfileController_updateMe
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMeDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - Profile
+      summary: PUT /api/users/me
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/users/me/profile:
+    get:
+      operationId: ProfileController_getProfile
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - Profile
+      summary: GET /api/users/me/profile
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+    put:
+      operationId: ProfileController_updateProfile
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - Profile
+      summary: PUT /api/users/me/profile
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/users/me/preferences:
+    get:
+      operationId: ProfileController_getPreferences
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - Profile
+      summary: GET /api/users/me/preferences
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+    put:
+      operationId: ProfileController_updatePreferences
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePreferencesDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - Profile
+      summary: PUT /api/users/me/preferences
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/users/me/addresses:
+    get:
+      operationId: AddressController_getMyAddresses
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Address'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Sổ địa chỉ giao hàng của người gọi
+      tags:
+        - users/me/addresses
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+    post:
+      operationId: AddressController_createAddress
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAddressDto'
+      responses:
+        '201':
+          description: Đã tạo địa chỉ thuộc người gọi
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Thêm địa chỉ giao hàng
+      tags:
+        - users/me/addresses
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/users/me/addresses/{id}:
+    get:
+      operationId: AddressController_getMyAddressById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1004 không tìm thấy địa chỉ, hoặc địa chỉ không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Chi tiết một địa chỉ của người gọi
+      tags:
+        - users/me/addresses
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+    put:
+      operationId: AddressController_updateAddress
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAddressDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1004 không tìm thấy địa chỉ, hoặc địa chỉ không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Sửa địa chỉ
+      tags:
+        - users/me/addresses
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+    delete:
+      operationId: AddressController_deleteAddress
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1004 không tìm thấy địa chỉ, hoặc địa chỉ không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Xoá địa chỉ
+      tags:
+        - users/me/addresses
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/users/me/addresses/{id}/default:
+    put:
+      operationId: AddressController_setDefaultAddress
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1004 không tìm thấy địa chỉ, hoặc địa chỉ không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đặt địa chỉ mặc định
+      tags:
+        - users/me/addresses
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/users:
+    get:
+      operationId: ProfileAdminController_findAll
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: search
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: role
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - user
+              - admin
+        - name: is_active
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách tài khoản
+      tags:
+        - admin/users
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/users/{id}:
+    get:
+      operationId: ProfileAdminController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1003 không tìm thấy người dùng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Chi tiết tài khoản
+      tags:
+        - admin/users
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+    put:
+      operationId: ProfileAdminController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateUserDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1003 không tìm thấy người dùng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Khoá/mở khoá hoặc đổi vai trò; khoá hoặc đổi vai trò thì thu hồi refresh token
+      tags:
+        - admin/users
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+    delete:
+      operationId: ProfileAdminController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1003 không tìm thấy người dùng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Xoá tài khoản
+      tags:
+        - admin/users
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /internal/auth/refresh:
+    post:
+      operationId: AuthInternalController_refresh
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInternalDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: NT-IDN-1001 refresh token không hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: NT-IDN-1002 tài khoản đã bị khoá
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Gateway nhờ cấp lại token khi access token hết hạn
+      tags:
+        - internal
+      security:
+        - internal: []
+  /internal/users/{id}:
+    get:
+      operationId: UsersInternalController_getUser
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1003 không tìm thấy người dùng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Thông tin người dùng (notification lấy email)
+      tags:
+        - internal
+      security:
+        - internal: []
+  /internal/users/{userId}/addresses/{addressId}:
+    get:
+      operationId: UsersInternalController_getAddress
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: addressId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1004 địa chỉ không có hoặc không thuộc người dùng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Order kiểm tra địa chỉ thuộc người mua trước khi đặt hàng
+      tags:
+        - internal
+      security:
+        - internal: []
+  /internal/users/{id}/profile:
+    get:
+      operationId: UsersInternalController_getProfile
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-IDN-1003 không tìm thấy người dùng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Hồ sơ và sở thích (assistant dùng làm ngữ cảnh)
+      tags:
+        - internal
+      security:
+        - internal: []
+  /internal/users/batch:
+    post:
+      operationId: UsersInternalController_getUsers
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsersBatchDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Lấy tên nhiều người dùng một lần (thay JOIN)
+      tags:
+        - internal
+      security:
+        - internal: []
+  /internal/stats/users:
+    get:
+      operationId: UsersInternalController_stats
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Số liệu người dùng cho thống kê tổng quan
+      tags:
+        - internal
+      security:
+        - internal: []
+info:
+  title: NexTech identity-service
+  description: >-
+    NexTech identity-service: tài khoản, OTP, JWT, hồ sơ, sổ địa chỉ.
+
+
+    Client gọi qua API Gateway (http://localhost:8080). Route /internal/* chỉ dùng trong mạng nội bộ, cần header
+    X-Internal-Token. Mọi lỗi 4xx/5xx có dạng ErrorResponse (statusCode, code, message, error, request_id).
+  version: 1.0.0
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:8080
+    description: Qua API Gateway
+components:
+  securitySchemes:
+    access_token:
+      type: apiKey
+      in: cookie
+      name: access_token
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+    internal:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+  schemas:
+    SendOtpDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+        - email
+    VerifyOtpDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        otp:
+          type: string
+          minLength: 6
+          maxLength: 6
+      required:
+        - email
+        - otp
+    RegisterDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        full_name:
+          type: string
+      required:
+        - email
+        - password
+        - full_name
+    ForgotPasswordDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+        - email
+    VerifyResetOtpDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        otp:
+          type: string
+          minLength: 6
+          maxLength: 6
+      required:
+        - email
+        - otp
+    ResetPasswordDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        new_password:
+          type: string
+          minLength: 8
+      required:
+        - email
+        - new_password
+    LoginDto:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+      required:
+        - email
+        - password
+    OAuthExchangeDto:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 64
+          maxLength: 64
+      required:
+        - code
+    User:
+      type: object
+      properties: {}
+    UpdateMeDto:
+      type: object
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        phone_number:
+          type: string
+        avatar_url:
+          type: string
+    UpdateProfileDto:
+      type: object
+      properties:
+        user_segment:
+          type: string
+          maxLength: 50
+        occupation:
+          type: string
+          maxLength: 100
+        age_range:
+          type: string
+          maxLength: 20
+        interests:
+          type: array
+          items:
+            type: string
+    BudgetRangeDto:
+      type: object
+      properties:
+        min:
+          type: number
+          minimum: 0
+        max:
+          type: number
+          minimum: 0
+      required:
+        - min
+        - max
+    UpdatePreferencesDto:
+      type: object
+      properties:
+        preferred_categories:
+          type: array
+          items:
+            type: string
+        budget_range:
+          $ref: '#/components/schemas/BudgetRangeDto'
+        preferred_brands:
+          type: array
+          items:
+            type: string
+        preferred_attributes:
+          type: object
+          additionalProperties: true
+    Address:
+      type: object
+      properties: {}
+    CreateAddressDto:
+      type: object
+      properties:
+        full_address:
+          type: string
+          maxLength: 255
+        recipient_name:
+          type: string
+          maxLength: 150
+        phone_number:
+          type: string
+        is_default:
+          type: boolean
+      required:
+        - full_address
+    UpdateAddressDto:
+      type: object
+      properties:
+        full_address:
+          type: string
+          maxLength: 255
+        recipient_name:
+          type: string
+          maxLength: 150
+        phone_number:
+          type: string
+        is_default:
+          type: boolean
+    AdminUpdateUserDto:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+            - user
+            - admin
+        is_active:
+          type: boolean
+    RefreshInternalDto:
+      type: object
+      properties:
+        refresh_token:
+          type: string
+      required:
+        - refresh_token
+    UsersBatchDto:
+      type: object
+      properties:
+        ids:
+          maxItems: 100
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+        - ids
+    ErrorResponse:
+      type: object
+      required:
+        - statusCode
+        - code
+        - message
+        - request_id
+      properties:
+        statusCode:
+          type: integer
+          example: 409
+        code:
+          type: string
+          example: NT-CAT-1001
+          description: Mã lỗi hệ thống NT-<SERVICE>-<số>
+        message:
+          type: string
+          example: Sản phẩm không đủ số lượng tồn kho khả dụng
+        error:
+          type: string
+          example: Conflict
+        request_id:
+          type: string
+          format: uuid

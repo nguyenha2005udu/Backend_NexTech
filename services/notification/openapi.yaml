@@ -1,0 +1,258 @@
+# Sinh tự động bởi scripts/openapi/export.mjs. Không sửa tay: sửa decorator trong code rồi chạy npm run openapi:export
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_health
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '503':
+          description: Một phụ thuộc cục bộ (DB, Redis, RabbitMQ) không sẵn sàng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - health
+      summary: Kiểm tra sức khoẻ service (DB và phụ thuộc cục bộ)
+      security: []
+  /api/notifications:
+    get:
+      operationId: NotificationController_findMine
+      parameters:
+        - name: type
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - price_alert
+              - deal
+              - recommendation
+              - order_update
+              - system
+        - name: unread
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - 'true'
+              - 'false'
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách thông báo của người gọi, mới nhất trước
+      tags:
+        - notifications
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/notifications/unread-count:
+    get:
+      operationId: NotificationController_unreadCount
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Số thông báo chưa đọc
+      tags:
+        - notifications
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/notifications/read-all:
+    put:
+      operationId: NotificationController_markAllRead
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đánh dấu đã đọc tất cả thông báo của người gọi
+      tags:
+        - notifications
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/notifications/{id}/read:
+    put:
+      operationId: NotificationController_markRead
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-NTF-1001 không tìm thấy thông báo, hoặc thông báo không thuộc người gọi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: 'Đánh dấu đã đọc một thông báo (BR-17: chỉ thông báo của mình)'
+      tags:
+        - notifications
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+info:
+  title: NexTech notification-service
+  description: >-
+    NexTech notification-service: thông báo người dùng.
+
+
+    Client gọi qua API Gateway (http://localhost:8080). Route /internal/* chỉ dùng trong mạng nội bộ, cần header
+    X-Internal-Token. Mọi lỗi 4xx/5xx có dạng ErrorResponse (statusCode, code, message, error, request_id).
+  version: 1.0.0
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:8080
+    description: Qua API Gateway
+components:
+  securitySchemes:
+    access_token:
+      type: apiKey
+      in: cookie
+      name: access_token
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+    internal:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+        - statusCode
+        - code
+        - message
+        - request_id
+      properties:
+        statusCode:
+          type: integer
+          example: 409
+        code:
+          type: string
+          example: NT-CAT-1001
+          description: Mã lỗi hệ thống NT-<SERVICE>-<số>
+        message:
+          type: string
+          example: Sản phẩm không đủ số lượng tồn kho khả dụng
+        error:
+          type: string
+          example: Conflict
+        request_id:
+          type: string
+          format: uuid

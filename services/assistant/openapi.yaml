@@ -1,0 +1,576 @@
+# Sinh tự động bởi scripts/openapi/export.mjs. Không sửa tay: sửa decorator trong code rồi chạy npm run openapi:export
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_health
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '503':
+          description: Một phụ thuộc cục bộ (DB, Redis, RabbitMQ) không sẵn sàng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - health
+      summary: Kiểm tra sức khoẻ service (DB và phụ thuộc cục bộ)
+      security: []
+  /api/chat:
+    post:
+      operationId: ChatController_chat
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatDto'
+      responses:
+        '201':
+          description: Câu trả lời của trợ lý
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: NT-GW-0429 gọi quá nhanh (rate limit AI ở gateway)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: >-
+            NT-AST-1003 trợ lý AI chưa sẵn sàng; NT-AST-1004 AI tạm thời không phản hồi được (BR-16); NT-AST-1006 chưa
+            tra cứu được sản phẩm (BR-13)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: NT-AST-1005 trợ lý AI phản hồi quá lâu (hết ngân sách thời gian, BR-16)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Hỏi trợ lý một câu, không lưu phiên
+      tags:
+        - chat
+      x-access: public
+      security: []
+  /api/conversations:
+    post:
+      operationId: ConversationController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConversationDto'
+      responses:
+        '201':
+          description: Đã tạo phiên
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Tạo phiên hội thoại; khách được cấp cookie guest_id
+      tags:
+        - conversations
+      x-access: optional
+      security:
+        - {}
+        - access_token: []
+        - bearer: []
+    get:
+      operationId: ConversationController_findMine
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Conversation'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách phiên của người dùng đã đăng nhập
+      tags:
+        - conversations
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/conversations/claim:
+    post:
+      operationId: ConversationController_claim
+      parameters: []
+      responses:
+        '200':
+          description: Số phiên đã gán
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Gán các phiên khách của thiết bị (cookie guest_id) sang tài khoản vừa đăng nhập
+      tags:
+        - conversations
+      x-access: user
+      security:
+        - access_token: []
+        - bearer: []
+  /api/conversations/{id}:
+    get:
+      operationId: ConversationController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >-
+            NT-AST-1002 không có quyền truy cập cuộc hội thoại này (BR-14: khách chỉ xem phiên của thiết bị mình, người
+            dùng chỉ xem phiên của mình)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-AST-1001 không tìm thấy cuộc hội thoại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Chi tiết phiên kèm tin nhắn
+      tags:
+        - conversations
+      x-access: optional
+      security:
+        - {}
+        - access_token: []
+        - bearer: []
+  /api/conversations/{id}/messages:
+    post:
+      operationId: ConversationController_sendMessage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageDto'
+      responses:
+        '201':
+          description: Câu trả lời của trợ lý
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >-
+            NT-AST-1002 không có quyền truy cập cuộc hội thoại này (BR-14: khách chỉ xem phiên của thiết bị mình, người
+            dùng chỉ xem phiên của mình)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-AST-1001 không tìm thấy cuộc hội thoại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: NT-GW-0429 gọi quá nhanh (rate limit AI ở gateway)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: >-
+            NT-AST-1003 trợ lý AI chưa sẵn sàng; NT-AST-1004 AI tạm thời không phản hồi được (BR-16); NT-AST-1006 chưa
+            tra cứu được sản phẩm (BR-13)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: NT-AST-1005 trợ lý AI phản hồi quá lâu (hết ngân sách thời gian, BR-16)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Gửi câu hỏi cho trợ lý; lưu câu hỏi và câu trả lời kèm sản phẩm gợi ý
+      tags:
+        - conversations
+      x-access: optional
+      security:
+        - {}
+        - access_token: []
+        - bearer: []
+    get:
+      operationId: ConversationController_getMessages
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >-
+            NT-AST-1002 không có quyền truy cập cuộc hội thoại này (BR-14: khách chỉ xem phiên của thiết bị mình, người
+            dùng chỉ xem phiên của mình)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-AST-1001 không tìm thấy cuộc hội thoại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách tin nhắn của phiên
+      tags:
+        - conversations
+      x-access: optional
+      security:
+        - {}
+        - access_token: []
+        - bearer: []
+  /api/admin/conversations:
+    get:
+      operationId: ConversationAdminController_findAll
+      parameters:
+        - name: page
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: limit
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: channel
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - chat
+              - voice
+        - name: from
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: to
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách hội thoại cho quản trị, tên người dùng lấy qua identity batch
+      tags:
+        - admin/conversations
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/conversations/{id}:
+    get:
+      operationId: ConversationAdminController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-AST-1001 không tìm thấy cuộc hội thoại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Chi tiết hội thoại cho quản trị
+      tags:
+        - admin/conversations
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+info:
+  title: NexTech assistant-service
+  description: >-
+    NexTech assistant-service: hội thoại và trợ lý AI.
+
+
+    Client gọi qua API Gateway (http://localhost:8080). Route /internal/* chỉ dùng trong mạng nội bộ, cần header
+    X-Internal-Token. Mọi lỗi 4xx/5xx có dạng ErrorResponse (statusCode, code, message, error, request_id).
+  version: 1.0.0
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:8080
+    description: Qua API Gateway
+components:
+  securitySchemes:
+    access_token:
+      type: apiKey
+      in: cookie
+      name: access_token
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+    internal:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+  schemas:
+    ChatMessageDto:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+            - user
+            - model
+        text:
+          type: string
+      required:
+        - role
+        - text
+    ChatDto:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 2000
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessageDto'
+      required:
+        - message
+    CreateConversationDto:
+      type: object
+      properties:
+        channel:
+          type: string
+          enum:
+            - chat
+            - voice
+    Conversation:
+      type: object
+      properties: {}
+    SendMessageDto:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - content
+    ErrorResponse:
+      type: object
+      required:
+        - statusCode
+        - code
+        - message
+        - request_id
+      properties:
+        statusCode:
+          type: integer
+          example: 409
+        code:
+          type: string
+          example: NT-CAT-1001
+          description: Mã lỗi hệ thống NT-<SERVICE>-<số>
+        message:
+          type: string
+          example: Sản phẩm không đủ số lượng tồn kho khả dụng
+        error:
+          type: string
+          example: Conflict
+        request_id:
+          type: string
+          format: uuid

@@ -1,0 +1,697 @@
+# Sinh tự động bởi scripts/openapi/export.mjs. Không sửa tay: sửa decorator trong code rồi chạy npm run openapi:export
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_health
+      parameters: []
+      responses:
+        '200':
+          description: ''
+        '503':
+          description: Một phụ thuộc cục bộ (DB, Redis, RabbitMQ) không sẵn sàng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - health
+      summary: Kiểm tra sức khoẻ service (DB và phụ thuộc cục bộ)
+      security: []
+  /api/discount-codes:
+    get:
+      operationId: DiscountCodeController_listDiscountCodes
+      parameters:
+        - name: order_value
+          required: false
+          in: query
+          schema:
+            minimum: 0
+            type: number
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách mã giảm tiền hàng (order) đang dùng được
+      tags:
+        - discount-codes
+      x-access: public
+      security: []
+  /api/discount-codes/freeship:
+    get:
+      operationId: DiscountCodeController_listFreeshipCodes
+      parameters:
+        - name: order_value
+          required: false
+          in: query
+          schema:
+            minimum: 0
+            type: number
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Danh sách mã miễn phí vận chuyển (free_shipping) đang dùng được
+      tags:
+        - discount-codes
+      x-access: public
+      security: []
+  /api/discount-codes/validate:
+    post:
+      description: >-
+        Giữ nguyên monolith: mã không dùng được vẫn trả 200 với is_valid = false và message nêu lý do (không tồn tại, vô
+        hiệu hoá, hết hạn, hết lượt, chưa đạt giá trị tối thiểu, sai loại).
+      operationId: DiscountCodeController_validate
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateDiscountCodeDto'
+      responses:
+        '200':
+          description: Kết quả kiểm tra, is_valid true hoặc false
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Thử mã giảm giá, không trừ lượt (BR-02, BR-03)
+      tags:
+        - discount-codes
+      x-access: public
+      security: []
+  /api/admin/discount-codes:
+    get:
+      operationId: AdminDiscountCodeController_findAll
+      parameters:
+        - name: search
+          required: false
+          in: query
+          schema:
+            type: string
+        - name: category
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - order
+              - free_shipping
+        - name: isActive
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: status
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - running
+              - paused
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 20
+            type: number
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      tags:
+        - admin/discount-codes
+      summary: GET /api/admin/discount-codes
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+    post:
+      operationId: AdminDiscountCodeController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDiscountCodeDto'
+      responses:
+        '201':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: phần trăm giảm vượt 100, hoặc ngày kết thúc trước ngày bắt đầu'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-PRM-1011 mã đã tồn tại
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Tạo mã giảm giá
+      tags:
+        - admin/discount-codes
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /api/admin/discount-codes/{id}:
+    put:
+      operationId: AdminDiscountCodeController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDiscountCodeDto'
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-PRM-1010 không tìm thấy mã giảm giá
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-PRM-1011 mã mới trùng mã đã có
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Sửa cấu hình mã giảm giá
+      tags:
+        - admin/discount-codes
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+    delete:
+      operationId: AdminDiscountCodeController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GW-0401: chưa đăng nhập hoặc phiên đăng nhập đã hết hạn'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'NT-GW-0003: không đủ quyền (cần vai trò admin)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-PRM-1010 không tìm thấy mã giảm giá
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 'NT-GW-0503 / NT-GEN-0503: service đích hoặc service phụ thuộc không sẵn sàng'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: 'NT-GW-0504 / NT-GEN-0504: service đích hoặc service phụ thuộc quá thời gian chờ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Vô hiệu hoá mã (không xoá, giữ lịch sử redemptions)
+      tags:
+        - admin/discount-codes
+      x-access: admin
+      security:
+        - access_token: []
+        - bearer: []
+  /internal/redemptions:
+    post:
+      operationId: RedemptionsInternalController_redeem
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemDto'
+      responses:
+        '200':
+          description: Đơn này đã ghi nhận trước đó, trả kết quả cũ, không trừ thêm lượt
+        '201':
+          description: Vừa ghi nhận, used_count tăng 1
+        '400':
+          description: >-
+            BR-02, BR-03: NT-PRM-1001 mã không tồn tại; NT-PRM-1002 dùng một mã cho cả hai ô; NT-PRM-1003 sai loại mã;
+            NT-PRM-1004 mã bị vô hiệu hoá; NT-PRM-1005 hết hạn hoặc chưa hiệu lực; NT-PRM-1007 chưa đạt giá trị tối
+            thiểu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: NT-PRM-1006 mã hết lượt (BR-02); NT-PRM-1008 lượt dùng của đơn này đã bị nhả (tombstone)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Ghi nhận dùng mã cho một đơn (bước saga), idempotent theo order_id
+      tags:
+        - internal
+      security:
+        - internal: []
+  /internal/redemptions/{orderId}:
+    get:
+      operationId: RedemptionsInternalController_get
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: NT-PRM-1009 không tìm thấy lượt dùng mã
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Đọc lượt dùng mã của một đơn (đối soát saga)
+      tags:
+        - internal
+      security:
+        - internal: []
+    delete:
+      operationId: RedemptionsInternalController_release
+      parameters:
+        - name: orderId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '400':
+          description: 'NT-GEN-0001: dữ liệu đầu vào không hợp lệ'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 'NT-GEN-0002: thiếu hoặc sai X-Internal-Token'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      summary: Nhả lượt dùng mã (hoàn tác saga), luôn 200, idempotent; chưa có thì tạo tombstone released
+      tags:
+        - internal
+      security:
+        - internal: []
+info:
+  title: NexTech promotion-service
+  description: >-
+    NexTech promotion-service: mã giảm giá, kiểm tra mã, dùng/nhả lượt.
+
+
+    Client gọi qua API Gateway (http://localhost:8080). Route /internal/* chỉ dùng trong mạng nội bộ, cần header
+    X-Internal-Token. Mọi lỗi 4xx/5xx có dạng ErrorResponse (statusCode, code, message, error, request_id).
+  version: 1.0.0
+  contact: {}
+tags: []
+servers:
+  - url: http://localhost:8080
+    description: Qua API Gateway
+components:
+  securitySchemes:
+    access_token:
+      type: apiKey
+      in: cookie
+      name: access_token
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+    internal:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+  schemas:
+    ValidateDiscountCodeDto:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        order_value:
+          type: number
+          minimum: 0
+        shipping_fee:
+          type: number
+          default: 0
+          minimum: 0
+      required:
+        - code
+        - order_value
+    CreateDiscountCodeDto:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 50
+        description:
+          type: string
+          maxLength: 255
+        category:
+          type: string
+          default: order
+          enum:
+            - order
+            - free_shipping
+        discount_type:
+          type: string
+          enum:
+            - percent
+            - fixed_amount
+        discount_value:
+          type: number
+          minimum: 0
+        min_order_value:
+          type: number
+          minimum: 0
+        max_discount:
+          type: number
+          minimum: 0
+        usage_limit:
+          type: number
+          minimum: 1
+        valid_from:
+          type: string
+        valid_until:
+          type: string
+        is_active:
+          type: boolean
+      required:
+        - code
+        - discount_type
+        - discount_value
+    UpdateDiscountCodeDto:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+            - order
+            - free_shipping
+        discount_type:
+          type: string
+          enum:
+            - percent
+            - fixed_amount
+        discount_value:
+          type: number
+          minimum: 0
+        min_order_value:
+          type: number
+          minimum: 0
+        max_discount:
+          type: number
+          minimum: 0
+        description:
+          type: string
+          maxLength: 255
+        usage_limit:
+          type: number
+          minimum: 1
+        valid_from:
+          type: string
+        valid_until:
+          type: string
+        is_active:
+          type: boolean
+    RedeemDto:
+      type: object
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        subtotal:
+          type: number
+          minimum: 0
+        shipping_fee:
+          type: number
+          minimum: 0
+        discount_code:
+          type: string
+          maxLength: 50
+        freeship_code:
+          type: string
+          maxLength: 50
+      required:
+        - order_id
+        - subtotal
+        - shipping_fee
+    ErrorResponse:
+      type: object
+      required:
+        - statusCode
+        - code
+        - message
+        - request_id
+      properties:
+        statusCode:
+          type: integer
+          example: 409
+        code:
+          type: string
+          example: NT-CAT-1001
+          description: Mã lỗi hệ thống NT-<SERVICE>-<số>
+        message:
+          type: string
+          example: Sản phẩm không đủ số lượng tồn kho khả dụng
+        error:
+          type: string
+          example: Conflict
+        request_id:
+          type: string
+          format: uuid

@@ -1,3 +1,4 @@
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 // POST /api/webhooks/payos — chép từ be/src/users/payment/payos-webhook.controller.ts. Đổi theo NT.PAYMENT
 // API_Spec §1, Component_Class_Design §2, §4.1 (v2.7):
 // - be/ nuốt MỌI lỗi và trả 200 (mất webhook khi DB lỗi). Nay chỉ nuốt danh sách mã NT-PAY-1001 (không thấy giao
@@ -39,6 +40,7 @@ function swallowedCode(err: unknown): string | null {
     : null;
 }
 
+@ApiTags('webhooks')
 @Controller('webhooks/payos')
 export class PayosWebhookController {
   private readonly logger = new Logger(PayosWebhookController.name);
@@ -49,6 +51,23 @@ export class PayosWebhookController {
     private readonly ledger: PaymentLedgerService,
   ) {}
 
+  @ApiOperation({
+    summary:
+      'PayOS báo kết quả thanh toán: kiểm chữ ký, kiểm số tiền (BR-09), ghi paid; tiền đến sau huỷ thì needs_refund (BR-10)',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Đã xử lý. Webhook trùng, sai số tiền (NT-PAY-1005, BR-09) hoặc sai trạng thái vẫn trả 200 và không đổi dữ liệu, chỉ ghi sổ payment_transactions',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'NT-PAY-1004 webhook thiếu hoặc sai chữ ký',
+  })
+  @ApiResponse({
+    status: 503,
+    description: 'NT-GEN-0503 khoá đơn bận, PayOS sẽ gửi lại',
+  })
   @Post()
   @HttpCode(200)
   async handle(@Body() body: Webhook) {

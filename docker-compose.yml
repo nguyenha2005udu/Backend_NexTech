@@ -25,6 +25,8 @@ x-common-env: &common-env
   DB_PORT: ${DB_PORT:-5432}
   DB_SSL: ${DB_SSL:-false}
   SEED_DEMO: ${SEED_DEMO:-true}
+  # Chỉ identity đọc: true thì thêm load01..50@nextech.local / Load@123 cho k6 (docker-compose.chaos.yml bật)
+  SEED_LOAD: ${SEED_LOAD:-false}
 
 x-rabbit-env: &rabbit-env
   RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672}

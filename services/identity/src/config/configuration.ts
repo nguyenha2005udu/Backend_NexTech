@@ -16,6 +16,8 @@ const REQUIRED = [
 export interface IdentityConfig {
   port: number;
   seedDemo: boolean;
+  /** SEED_LOAD=true: thêm load01..50@nextech.local cho k6 (thí nghiệm lỗi) */
+  seedLoad: boolean;
   frontendUrl: string | undefined;
   cookieSecure: boolean;
   database: DatabaseConfig;
@@ -114,6 +116,7 @@ export default (): IdentityConfig => {
   return {
     port: Number(env.PORT ?? 3001),
     seedDemo: env.SEED_DEMO === 'true',
+    seedLoad: env.SEED_LOAD === 'true',
     frontendUrl: env.REDIRECT_URI,
     // Thay `NODE_ENV === 'production'` của be/src/users/auth/auth.cookies.ts: chạy HTTP local mà bật
     // secure thì trình duyệt không gửi cookie

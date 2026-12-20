@@ -19,7 +19,10 @@
     "dev:infra": "docker compose --env-file .env.example up -d postgres redis rabbitmq mailpit && docker compose --env-file .env.example stop api-gateway identity-service catalog-service promotion-service order-service notification-service assistant-service",
     "docker:up": "docker compose --env-file .env.example up -d --build",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm test --workspaces --if-present"
+    "test": "npm test --workspaces --if-present",
+    "openapi:export": "npm run build -w @nextech/service-kit && npm run build -w gateway && node scripts/openapi/export.mjs",
+    "lint:openapi": "npx --yes @redocly/cli@1.34.25 lint services/identity/openapi.yaml services/catalog/openapi.yaml services/promotion/openapi.yaml services/order/openapi.yaml services/notification/openapi.yaml services/assistant/openapi.yaml gateway/openapi.yaml",
+    "test:api": "npx --yes -p newman@6.2.3 -p newman-reporter-htmlextra@1.23.1 newman run postman/NexTech.postman_collection.json -e postman/local.postman_environment.json --reporters cli,htmlextra,json --reporter-htmlextra-export experiments/results/newman/report.html --reporter-json-export experiments/results/newman/report.json"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",
@@ -30,6 +33,7 @@
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^17.0.0",
     "jest": "^30.0.0",
+    "js-yaml": "^4.3.3",
     "prettier": "^3.4.2",
     "ts-jest": "^29.2.5",
     "typescript": "^5.7.3",

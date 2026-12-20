@@ -1,3 +1,4 @@
+import { ApiOperation } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -28,6 +29,7 @@ export class ProductsInternalController {
 
   // Trợ lý AI tìm sản phẩm (T8.4). Dùng lại ProductService.findAll: chỉ sản phẩm đang bán,
   // item cùng shape GET /api/products vì app đọc lại trong metadata.products.
+  @ApiOperation({ summary: 'Tìm sản phẩm cho trợ lý AI (chỉ đọc)' })
   @Get('search')
   async search(@Query() q: SearchProductsInternalDto) {
     const { items } = await this.productService.findAll(
@@ -49,6 +51,7 @@ export class ProductsInternalController {
   }
 
   // Hãng và danh mục đang có sản phẩm, đưa vào hướng dẫn hệ thống của AI (T8.4)
+  @ApiOperation({ summary: 'Giá trị lọc cho trợ lý AI' })
   @Get('facets')
   async facets() {
     const [brands, categories] = await Promise.all([
@@ -59,6 +62,10 @@ export class ProductsInternalController {
   }
 
   // Đọc, không tạo gì → 200
+  @ApiOperation({
+    summary:
+      'Lấy giá, tên, tồn của nhiều sản phẩm một lần (order dùng khi xem giỏ và đặt hàng)',
+  })
   @Post('batch')
   @HttpCode(HttpStatus.OK)
   batch(@Body() dto: ProductsBatchDto) {

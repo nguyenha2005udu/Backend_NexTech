@@ -25,6 +25,13 @@ jobs:
     - run: npm ci
     - run: npm run build
     - run: npm test
+    # OpenAPI sinh từ code (scripts/openapi/export.mjs). Sinh lại mà khác file đã commit nghĩa là quên chạy
+    # npm run openapi:export sau khi đổi controller/DTO
+    - name: OpenAPI khớp code
+      run: |
+        node scripts/openapi/export.mjs
+        git diff --exit-code -- services/*/openapi.yaml
+    - run: npm run lint:openapi
 
   changes:
     if: github.event_name == 'push'

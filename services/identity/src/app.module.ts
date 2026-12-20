@@ -8,7 +8,7 @@ import {
   typeOrmHealthCheck,
 } from '@nextech/service-kit';
 import configuration from './config/configuration';
-import { seedDemo } from './database/seed';
+import { seedDemo, seedLoad } from './database/seed';
 import { dataSourceOptions } from './database/typeorm-options';
 import { REDIS_CLIENT, RedisModule } from './redis/redis.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -46,8 +46,13 @@ export class AppModule implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap() {
-    if (!this.config.get<boolean>('seedDemo')) return;
-    const added = await seedDemo(this.dataSource);
-    this.logger.log(`Seed demo: thêm ${added} tài khoản`);
+    if (this.config.get<boolean>('seedDemo')) {
+      const added = await seedDemo(this.dataSource);
+      this.logger.log(`Seed demo: thêm ${added} tài khoản`);
+    }
+    if (this.config.get<boolean>('seedLoad')) {
+      const added = await seedLoad(this.dataSource);
+      this.logger.log(`Seed tải: thêm ${added} tài khoản load01..50`);
+    }
   }
 }
