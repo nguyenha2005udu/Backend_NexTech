@@ -19,7 +19,7 @@ export class PaymentController {
   // POST /api/payments
   @ApiOperation({
     summary:
-      'Tạo thanh toán COD hoặc PayOS cho đơn pending (BR-08); payment failed được dùng lại',
+      'Tạo thanh toán COD hoặc PayOS cho đơn pending (BR-08); payment failed được dùng lại, link PayOS còn hiệu lực được trả lại',
   })
   @ApiResponse({
     status: 201,
@@ -37,7 +37,8 @@ export class PaymentController {
   })
   @ApiResponse({
     status: 409,
-    description: 'NT-PAY-1003 đơn đã có giao dịch còn hiệu lực (BR-08)',
+    description:
+      'NT-PAY-1003 đơn đã có giao dịch còn hiệu lực, trừ khi tạo lại PayOS (BR-08); NT-ORD-1012 đơn đang được xử lý',
   })
   @ApiResponse({
     status: 503,

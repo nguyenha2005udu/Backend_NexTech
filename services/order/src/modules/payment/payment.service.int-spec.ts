@@ -35,7 +35,7 @@ describe('PaymentService (Postgres thật)', () => {
   let db: TestDb;
   let service: PaymentService;
   const payos = {
-    paymentRequests: { create: jest.fn(), get: jest.fn() },
+    paymentRequests: { create: jest.fn(), get: jest.fn(), cancel: jest.fn() },
   };
 
   beforeAll(async () => {
@@ -86,7 +86,7 @@ describe('PaymentService (Postgres thật)', () => {
     db.ds.getRepository(Order).findOneByOrFail({ id });
 
   describe('create', () => {
-    it('COD: giao dịch pending, dừng hạn (payment_expires_at NULL), expires_at null; 4 truy vấn', async () => {
+    it('COD: giao dịch pending, dừng hạn (payment_expires_at NULL), expires_at null; 3 truy vấn', async () => {
       const o = await pendingOrder(undefined, new Date(Date.now() + 600_000));
       const q = countQueries();
       const r = await service.create(o.userId, {
@@ -114,10 +114,10 @@ describe('PaymentService (Postgres thật)', () => {
         status: 'pending',
         transaction_id: null,
       });
-      expect(n).toBe(4);
+      expect(n).toBe(3);
     });
 
-    it('PayOS: lưu orderCode TRƯỚC khi gọi PayOS, expiredAt = hạn giữ hàng, lưu link; 5 truy vấn', async () => {
+    it('PayOS: lưu orderCode TRƯỚC khi gọi PayOS, expiredAt = hạn giữ hàng, lưu link; 4 truy vấn', async () => {
       const expires = new Date(Date.now() + 600_000);
       const o = await pendingOrder(undefined, expires);
       let codeInDbDuringCall: string | null | undefined;
@@ -163,7 +163,7 @@ describe('PaymentService (Postgres thật)', () => {
         checkoutUrl: 'http://pay/x',
       });
       expect((await orderOf(o.orderId)).payment_expires_at).toEqual(expires); // PayOS không dừng hạn
-      expect(n).toBe(5);
+      expect(n).toBe(4);
     });
 
     it('PayOS khi đơn chưa có hạn (trước T3.10) → không gửi expiredAt, expires_at null', async () => {
@@ -283,6 +283,168 @@ describe('PaymentService (Postgres thật)', () => {
       const p = await paymentOf(o.orderId);
       expect(p?.transaction_id).not.toBe(oldCode);
       expect(p?.previous_transaction_ids).toEqual([oldCode]);
+    });
+  });
+
+  // Sổ B49 (NT.PAYMENT v2.11): khách rời màn QR (bấm huỷ, app tắt) thì giao dịch PayOS vẫn pending
+  describe('create lại khi giao dịch PayOS còn pending (B49)', () => {
+    async function shownQr(expires: Date | null = null) {
+      const o = await pendingOrder(undefined, expires);
+      const first = await payosCreate(o);
+      jest.clearAllMocks();
+      return { ...o, first };
+    }
+    const payosCreate = (o: { userId: string; orderId: string }) =>
+      service.create(o.userId, { order_id: o.orderId, method: 'payos' });
+    // Dòng pending chưa lưu link: tiến trình chết giữa lúc gọi PayOS, hoặc một request khác đang chờ PayOS
+    const dropLink = (orderId: string, age: string) =>
+      db.ds.query(
+        `UPDATE payments SET gateway_response = NULL, updated_at = LOCALTIMESTAMP - $2::interval WHERE order_id = $1`,
+        [orderId, age],
+      );
+
+    it('link còn hiệu lực → trả lại đúng link, QR cũ, không tạo link mới; 1 truy vấn', async () => {
+      const expires = new Date(Date.now() + 600_000);
+      const s = await shownQr(expires);
+      payos.paymentRequests.get.mockResolvedValue({ status: 'PENDING' });
+      const q = countQueries();
+      const r = await payosCreate(s);
+      const n = q.count;
+      q.restore();
+      expect(r).toEqual(s.first);
+      expect(r.expires_at).toEqual(expires);
+      expect(payos.paymentRequests.create).not.toHaveBeenCalled();
+      expect(n).toBe(1);
+    });
+
+    it('không hỏi được PayOS → vẫn trả link cũ đã lưu', async () => {
+      const s = await shownQr();
+      payos.paymentRequests.get.mockRejectedValue(new Error('timeout'));
+      expect(await payosCreate(s)).toEqual(s.first);
+      expect(payos.paymentRequests.create).not.toHaveBeenCalled();
+    });
+
+    it.each(['CANCELLED', 'EXPIRED', 'FAILED'])(
+      'link đã %s ở PayOS → link mới trên cùng giao dịch, mã cũ vẫn tra được; ≤ 6 truy vấn',
+      async (status) => {
+        const s = await shownQr();
+        const oldCode = (await paymentOf(s.orderId))?.transaction_id;
+        payos.paymentRequests.get.mockResolvedValue({ status });
+        const q = countQueries();
+        const r = await payosCreate(s);
+        const n = q.count;
+        q.restore();
+        expect(r.id).toBe(s.first.id);
+        expect(r.qr_code).not.toBe(s.first.qr_code);
+        const p = await paymentOf(s.orderId);
+        expect(p?.status).toBe('pending');
+        expect(p?.transaction_id).not.toBe(oldCode);
+        expect(p?.previous_transaction_ids).toEqual([oldCode]);
+        expect(n).toBeLessThanOrEqual(6);
+      },
+    );
+
+    it('PayOS báo PAID → ghi nhận tiền, 400 NT-PAY-1002, không tạo link mới', async () => {
+      const s = await shownQr();
+      payos.paymentRequests.get.mockResolvedValue({
+        status: 'PAID',
+        amountPaid: 230000,
+      });
+      const q = countQueries();
+      const err: unknown = await payosCreate(s).catch((e: unknown) => e);
+      const n = q.count;
+      q.restore();
+      expect(err).toMatchObject({ status: 400, code: 'NT-PAY-1002' });
+      expect(n).toBeLessThanOrEqual(6);
+      expect((await paymentOf(s.orderId))?.status).toBe('success');
+      expect((await orderOf(s.orderId)).status).toBe('paid');
+      expect(payos.paymentRequests.create).not.toHaveBeenCalled();
+    });
+
+    it('PAID nhưng khoá đơn bận → 409 NT-ORD-1012, không tạo link mới', async () => {
+      const s = await shownQr();
+      payos.paymentRequests.get.mockResolvedValue({ status: 'PAID' });
+      const spy = jest
+        .spyOn(PaymentCoreService.prototype, 'markSuccess')
+        .mockRejectedValue(new OrderLockBusyError(s.orderId));
+      await expect(payosCreate(s)).rejects.toMatchObject({
+        status: 409,
+        code: 'NT-ORD-1012',
+      });
+      spy.mockRestore();
+      expect(payos.paymentRequests.create).not.toHaveBeenCalled();
+    });
+
+    it('đơn đã quá hạn → 400 NT-PAY-1010, không trả link cũ (BR-19)', async () => {
+      const s = await shownQr(new Date(Date.now() + 600_000));
+      await db.ds.query(
+        `UPDATE orders SET payment_expires_at = now() - interval '1 second' WHERE id = $1`,
+        [s.orderId],
+      );
+      await expect(payosCreate(s)).rejects.toMatchObject({
+        status: 400,
+        code: 'NT-PAY-1010',
+      });
+    });
+
+    it('PayOS pending mà đổi sang COD → vẫn 409 NT-PAY-1003', async () => {
+      const s = await shownQr();
+      await expect(
+        service.create(s.userId, { order_id: s.orderId, method: 'cod' }),
+      ).rejects.toMatchObject({ status: 409, code: 'NT-PAY-1003' });
+    });
+
+    it('chưa lưu link và đã lâu (tiến trình chết giữa chừng) → huỷ mã cũ ở PayOS, tạo link mới', async () => {
+      const s = await shownQr();
+      const oldCode = (await paymentOf(s.orderId))?.transaction_id;
+      await dropLink(s.orderId, '1 minute');
+      payos.paymentRequests.get.mockResolvedValue({ status: 'PENDING' });
+      payos.paymentRequests.cancel.mockRejectedValue(new Error('not found'));
+      const r = await payosCreate(s);
+      expect(payos.paymentRequests.cancel).toHaveBeenCalledWith(
+        Number(oldCode),
+      );
+      expect(r.qr_code).toMatch(/^QR/);
+      expect((await paymentOf(s.orderId))?.previous_transaction_ids).toEqual([
+        oldCode,
+      ]);
+    });
+
+    it('chưa lưu link nhưng vừa tạo (request khác đang chờ PayOS) → 409 NT-PAY-1003, không chen ngang', async () => {
+      const s = await shownQr();
+      await dropLink(s.orderId, '0 seconds');
+      payos.paymentRequests.get.mockRejectedValue(new Error('not found'));
+      await expect(payosCreate(s)).rejects.toMatchObject({
+        status: 409,
+        code: 'NT-PAY-1003',
+      });
+      expect((await paymentOf(s.orderId))?.status).toBe('pending');
+      expect(payos.paymentRequests.cancel).not.toHaveBeenCalled();
+    });
+
+    it('hai lần thanh toán lại đồng thời khi link đã huỷ → chỉ một link mới', async () => {
+      const s = await shownQr();
+      payos.paymentRequests.get.mockResolvedValue({ status: 'CANCELLED' });
+      const rs = await Promise.allSettled([payosCreate(s), payosCreate(s)]);
+      expect(rs.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+      expect(rs.find((x) => x.status === 'rejected')).toMatchObject({
+        reason: { code: 'NT-PAY-1003' },
+      });
+      expect(payos.paymentRequests.create).toHaveBeenCalledTimes(1);
+      expect((await paymentOf(s.orderId))?.status).toBe('pending');
+    });
+
+    it('poll thấy link CŨ đã huỷ sau khi có link mới → không đánh failed giao dịch của link mới', async () => {
+      const s = await shownQr();
+      payos.paymentRequests.get.mockImplementationOnce(async () => {
+        await db.ds.query(
+          `UPDATE payments SET transaction_id = '999', previous_transaction_ids = ARRAY[transaction_id] WHERE order_id = $1`,
+          [s.orderId],
+        );
+        return { status: 'CANCELLED' };
+      });
+      await service.getStatus(s.userId, s.first.id);
+      expect((await paymentOf(s.orderId))?.status).toBe('pending');
     });
   });
 

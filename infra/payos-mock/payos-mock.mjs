@@ -2,6 +2,7 @@
 // NT.PAYMENT Component_Class_Design §5 (v2.7):
 // - POST /v2/payment-requests        : tạo link (trả lỗi nếu đang bật chế độ fail); đọc expiredAt (giây)
 // - GET  /v2/payment-requests/:code  : trả trạng thái link; quá expiredAt mà chưa trả → EXPIRED
+// - POST /v2/payment-requests/:code/cancel : huỷ link (v2.11, sổ B49)
 // - POST /__mock/fail   {on}         : bật/tắt chế độ tạo link thất bại
 // - POST /__mock/status {orderCode, status, amountPaid} : giả lập khách đã trả / huỷ (để poll GET /status thấy)
 // - POST /__mock/webhook {orderCode, code?, amount?, reference?, omitReference?} : ký dữ liệu bằng
@@ -136,6 +137,13 @@ http
         const link = links.get(m[1]);
         if (!link) return send(res, 200, { code: '101', desc: 'not found', data: null });
         if (isExpired(link)) link.status = 'EXPIRED';
+        return send(res, 200, { code: '00', desc: 'success', data: { ...link, id: link.paymentLinkId } });
+      }
+      const c = url.match(/^\/v2\/payment-requests\/(\d+)\/cancel$/);
+      if (req.method === 'POST' && c) {
+        const link = links.get(c[1]);
+        if (!link) return send(res, 200, { code: '101', desc: 'not found', data: null });
+        if (link.status === 'PENDING') link.status = 'CANCELLED';
         return send(res, 200, { code: '00', desc: 'success', data: { ...link, id: link.paymentLinkId } });
       }
       send(res, 404, { error: 'not mocked', method: req.method, url });
