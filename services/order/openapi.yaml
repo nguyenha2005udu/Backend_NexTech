@@ -470,7 +470,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: NT-PAY-1003 đơn đã có giao dịch còn hiệu lực (BR-08)
+          description: NT-PAY-1003 đơn đã có giao dịch còn hiệu lực, trừ khi tạo lại PayOS (BR-08); NT-ORD-1012 đơn đang được xử lý
           content:
             application/json:
               schema:
@@ -487,7 +487,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      summary: Tạo thanh toán COD hoặc PayOS cho đơn pending (BR-08); payment failed được dùng lại
+      summary: >-
+        Tạo thanh toán COD hoặc PayOS cho đơn pending (BR-08); payment failed được dùng lại, link PayOS còn hiệu lực
+        được trả lại
       tags:
         - payments
       x-access: user
